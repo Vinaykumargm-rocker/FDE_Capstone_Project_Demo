@@ -13,6 +13,8 @@ import com.bookworm.entity.OrderItem;
 import com.bookworm.entity.PurchaseOrder;
 import com.bookworm.entity.Review;
 import com.bookworm.entity.User;
+import com.bookworm.exception.BadRequestException;
+import com.bookworm.exception.ConflictException;
 import com.bookworm.exception.NotFoundException;
 import com.bookworm.repository.AuthorRepository;
 import com.bookworm.repository.BookRepository;
@@ -31,6 +33,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 @Service
@@ -54,6 +57,7 @@ public class BookService {
     public PageResponse<BookSummary> search(String category, String q, String language, Book.Format format,
                                             BigDecimal minPrice, BigDecimal maxPrice, String sort,
                                             int page, int size) {
+        validateSearch(q, minPrice, maxPrice, sort);
         Specification<Book> spec = (root, query, cb) -> {
             query.distinct(true);
             List<Predicate> predicates = new ArrayList<>();
@@ -62,10 +66,10 @@ public class BookService {
                         category.trim().toLowerCase()));
             }
             if (q != null && !q.isBlank()) {
-                String like = "%" + q.trim().toLowerCase() + "%";
+                String like = "%" + escapeLike(q.trim().toLowerCase()) + "%";
                 predicates.add(cb.or(
-                        cb.like(cb.lower(root.get("title")), like),
-                        cb.like(cb.lower(root.join("author").get("name")), like)));
+                        cb.like(cb.lower(root.get("title")), like, '\\'),
+                        cb.like(cb.lower(root.join("author").get("name")), like, '\\')));
             }
             if (language != null && !language.isBlank()) {
                 predicates.add(cb.equal(cb.lower(root.get("language")), language.trim().toLowerCase()));
@@ -149,11 +153,36 @@ public class BookService {
     @Transactional
     public ReviewResponse addReview(User user, Long bookId, ReviewRequest request) {
         Book book = findBook(bookId);
+        if (reviewRepository.existsByBookIdAndUserId(bookId, user.getId())) {
+            throw new ConflictException("You have already reviewed this book");
+        }
         Review review = reviewRepository.save(Review.builder()
                 .book(book).user(user).rating(request.rating()).text(request.text().trim()).build());
         Double average = reviewRepository.averageRating(bookId);
         book.setRating(average == null ? 0 : Math.round(average * 10) / 10.0);
         return ReviewResponse.from(review);
+    }
+
+    private static final Set<String> SORTS = Set.of("relevance", "price_asc", "price_desc", "newest", "rating");
+
+    private void validateSearch(String q, BigDecimal minPrice, BigDecimal maxPrice, String sort) {
+        if (q != null && q.length() > 100) {
+            throw new BadRequestException("Search text must be at most 100 characters");
+        }
+        if ((minPrice != null && minPrice.signum() < 0) || (maxPrice != null && maxPrice.signum() < 0)) {
+            throw new BadRequestException("Price filters cannot be negative");
+        }
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new BadRequestException("minPrice cannot be greater than maxPrice");
+        }
+        if (sort != null && !SORTS.contains(sort)) {
+            throw new BadRequestException("Unknown sort '" + sort + "'. Use one of " + new TreeSet<>(SORTS));
+        }
+    }
+
+    /** Escapes LIKE wildcards so user input such as "%" or "_" is matched literally. */
+    private static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private Book findBook(Long id) {

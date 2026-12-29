@@ -717,14 +717,24 @@ components:
       type: object
       properties:
         firstName:
+          maxLength: 100
+          minLength: 0
           type: string
         lastName:
+          maxLength: 100
+          minLength: 0
           type: string
         addressLine:
+          maxLength: 200
+          minLength: 0
           type: string
         email:
+          maxLength: 254
+          minLength: 0
           type: string
         city:
+          maxLength: 100
+          minLength: 0
           type: string
         pinCode:
           pattern: "\\d{6}"
@@ -733,8 +743,12 @@ components:
           pattern: "\\+?\\d{10,13}"
           type: string
         state:
+          maxLength: 100
+          minLength: 0
           type: string
         country:
+          maxLength: 100
+          minLength: 0
           type: string
     AddressResponse:
       type: object
@@ -769,6 +783,8 @@ components:
           type: integer
           format: int64
         couponCode:
+          maxLength: 50
+          minLength: 0
           type: string
         redeemGiftPoints:
           type: boolean
@@ -835,16 +851,28 @@ components:
           - UPI
           - WALLET
         cardNumber:
+          maxLength: 23
+          minLength: 0
           type: string
         nameOnCard:
+          maxLength: 100
+          minLength: 0
           type: string
         cvv:
+          maxLength: 4
+          minLength: 0
           type: string
         expiry:
+          maxLength: 7
+          minLength: 0
           type: string
         upiId:
+          maxLength: 100
+          minLength: 0
           type: string
         walletProvider:
+          maxLength: 50
+          minLength: 0
           type: string
     PaymentResponse:
       type: object
@@ -920,12 +948,17 @@ components:
       type: object
       properties:
         name:
+          maxLength: 100
+          minLength: 0
           type: string
         email:
+          maxLength: 254
+          minLength: 0
           type: string
         password:
-          maxLength: 2147483647
+          maxLength: 72
           minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*\\d).*$"
           type: string
     AuthResponse:
       type: object
@@ -954,8 +987,12 @@ components:
       type: object
       properties:
         email:
+          maxLength: 254
+          minLength: 0
           type: string
         password:
+          maxLength: 72
+          minLength: 0
           type: string
     CategoryResponse:
       type: object

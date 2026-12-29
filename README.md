@@ -3,7 +3,12 @@
 Backend for the "Book Worm" online bookstore (AI Specialist - Cloud FullStack capstone). It was designed from the
 wireframes and architecture slide and built with an agentic IDE (IBM Bob) - see [AI_USAGE.md](AI_USAGE.md).
 
-**Stack:** Java 21, Spring Boot 3.3, Spring Data JPA, Spring Security + JWT, PostgreSQL, springdoc OpenAPI, JUnit 5.
+**Stack:** Java 21, Spring Boot 3.3, Spring Data JPA, Spring Security + JWT, PostgreSQL + Flyway, springdoc OpenAPI,
+JUnit 5, JaCoCo, GitHub Actions.
+
+More documentation: [data model + wireframe traceability](docs/DESIGN.md) ·
+[3-minute walkthrough script](docs/WALKTHROUGH.md) · [Postman collection](docs/bookworm.postman_collection.json) ·
+[AI usage log](AI_USAGE.md) · screenshots in [docs/screenshots](docs/screenshots).
 
 ## Customer journey covered
 
@@ -28,8 +33,18 @@ Full contract: [docs/openapi.yaml](docs/openapi.yaml). When the app runs, Swagge
 - Tax 12%; delivery Rs. 40, free when the subtotal is Rs. 500 or more.
 - Coupons are flat-amount with a minimum order value (seeded: `SAVE100` min Rs. 400, `WELCOME50`).
 - Gift points: 1 point = Rs. 1 off; 1 point is earned per Rs. 100 paid. Points are redeemed when the payment succeeds.
-- Payment is a **simulated gateway**: it validates the instrument (Luhn check, CVV, expiry, UPI id) and never stores card
-  data - only a masked reference. Test card: `4111 1111 1111 1111`, any 3-digit CVV, future expiry `MM/yyyy`.
+- Payment goes through a `PaymentGateway` interface (`com.bookworm.payment`). The bundled **mock gateway** is active by
+  default (`app.payment.gateway=mock`); a real provider would be another implementation of the interface. Card data is
+  validated (Luhn, CVV, expiry) but never stored - only a masked reference.
+  - Success: `4111 1111 1111 1111`, any 3-digit CVV, future expiry `MM/yyyy`.
+  - Declined (HTTP 402, order stays pending): cards ending `0002`, `9995` (insufficient funds), `0069`, `0119`;
+    UPI ids starting `fail@`; wallet payments above Rs. 10,000.
+  - Cancelling an order calls the gateway refund and stores its reference (`mock_rfd_...`).
+- Validation: password 8-72 characters with a letter and a digit; text fields have maximum lengths; search text is
+  limited to 100 characters with `%`/`_` matched literally; `minPrice` must not exceed `maxPrice`; unknown `sort`
+  values are rejected (400); one review per user per book (409).
+- Errors are RFC 7807 problem documents: 400 validation, 401 auth, 402 payment declined, 404, 409 conflict (including
+  optimistic-lock clashes on `Book`).
 - An order is `PENDING_PAYMENT` until paid, then `CONFIRMED`. It can be cancelled within 48 hours of payment; the payment
   is marked `REFUNDED`, stock is restored and gift points are adjusted.
 - The cart is cleared (for the purchased books) only after a successful payment.
@@ -42,7 +57,7 @@ Prerequisites: JDK 21, Maven 3.9+, PostgreSQL 14+ (Community Edition).
    ```
    psql -U postgres -c "CREATE DATABASE bookworm;"
    ```
-2. Start the application (tables are created automatically and demo books/coupons are seeded on first start):
+2. Start the application (Flyway creates the tables from `db/migration`; demo books/coupons are seeded on first start):
    ```
    mvn clean install
    mvn spring-boot:run
@@ -97,12 +112,16 @@ Book covers are generated placeholders because the seed data has no image URLs.
 ## Tests
 
 ```
-mvn test
+mvn verify        # runs the tests and writes the JaCoCo report to target/site/jacoco/index.html
 ```
 
 - `PricingServiceTest` - unit tests for tax, delivery, coupon and gift-point rules.
-- `StoreApiIntegrationTest` - MockMvc tests of the full journey (register, cart, order, payment, cancel/refund,
-  48-hour rule, search, recommendations, Buy It Again, wishlist, reviews, validation and auth errors) against in-memory H2.
+- `StoreApiIntegrationTest` - MockMvc tests of the full journey (register, cart, order, payment, declined payment,
+  cancel/refund, 48-hour rule, search, recommendations, Buy It Again, wishlist, reviews, validation and auth errors)
+  against in-memory H2 (Flyway is disabled in the `test` profile; Hibernate builds the schema there).
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `mvn verify` and the front-end build on
+every push and pull request.
 
 ## Project structure
 
@@ -120,7 +139,9 @@ src/main/java/com/bookworm
 
 ## Design notes / known limitations
 
-- Schema is generated with `spring.jpa.hibernate.ddl-auto=update`, which is fine for a capstone; a production system
-  should use Flyway/Liquibase migrations.
-- Payment is simulated; a real gateway integration would replace `PaymentService.validateAndMask`.
-- Stock is checked at cart, order and payment time but there is no row locking for concurrent last-copy purchases.
+- Schema changes go through Flyway (`src/main/resources/db/migration`); add a new `V2__...sql` file for each change.
+  Hibernate runs with `ddl-auto=validate` and will refuse to start if entities and schema drift apart.
+- Payment uses a mock gateway; a real provider means adding another `PaymentGateway` implementation and setting
+  `app.payment.gateway`.
+- `Book` has an optimistic-lock `@Version`, so two concurrent last-copy purchases cannot both succeed (the loser gets 409).
+- Not implemented: login rate limiting, single-use coupons, expiry of unpaid orders, the "My Writers" menu item.

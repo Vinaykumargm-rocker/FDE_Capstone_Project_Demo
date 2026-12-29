@@ -39,13 +39,20 @@ export default function Login() {
       </div>
       <form onSubmit={submit} className="form">
         {mode === 'register' && (
-          <label>Name<input value={form.name} onChange={set('name')} required /></label>
+          <label>Name<input value={form.name} onChange={set('name')} maxLength={100} required /></label>
         )}
-        <label>Email<input type="email" value={form.email} onChange={set('email')} required /></label>
+        <label>Email<input type="email" value={form.email} onChange={set('email')} maxLength={254} required /></label>
         <label>
           Password
-          <input type="password" value={form.password} onChange={set('password')} minLength={8} required />
+          <input
+            type="password" value={form.password} onChange={set('password')} minLength={8} maxLength={72} required
+            {...(mode === 'register' && {
+              pattern: '(?=.*[A-Za-z])(?=.*\\d).{8,72}',
+              title: '8-72 characters with at least one letter and one digit',
+            })}
+          />
         </label>
+        {mode === 'register' && <p className="muted small">8-72 characters, at least one letter and one digit.</p>}
         {error && <p className="error">{error}</p>}
         <button className="btn" disabled={busy}>{mode === 'login' ? 'Login' : 'Create account'}</button>
       </form>

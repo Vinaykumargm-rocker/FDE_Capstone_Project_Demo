@@ -12,6 +12,19 @@ const METHODS = [
 ];
 const WALLETS = ['Paytm', 'PhonePe', 'Amazon Pay'];
 
+/** Instant client-side checks; the server (and gateway) remain the source of truth. */
+function paymentProblem(method, f) {
+  if (method === 'CREDIT_CARD' || method === 'DEBIT_CARD') {
+    if (!/^\d{13,19}$/.test(f.cardNumber.replace(/[\s-]/g, ''))) return 'Enter a valid card number';
+    if (!f.nameOnCard.trim()) return 'Name on card is required';
+    if (!/^\d{3}$/.test(f.cvv)) return 'CVV must be 3 digits';
+    const m = /^(\d{2})\/(\d{4})$/.exec(f.expiry);
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return 'Expiry must be MM/YYYY';
+  }
+  if (method === 'UPI' && !/^[\w.-]{2,}@[\w.-]{2,}$/.test(f.upiId.trim())) return 'Enter a valid UPI ID (name@bank)';
+  return '';
+}
+
 export default function Payment() {
   const { orderId } = useParams();
   const navigate = useNavigate();
@@ -34,6 +47,11 @@ export default function Payment() {
   async function pay(e) {
     e.preventDefault();
     setError('');
+    const problem = paymentProblem(method, form);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setBusy(true);
     try {
       const body = { method };
@@ -77,15 +95,15 @@ export default function Payment() {
             <>
               <label>
                 Card Number
-                <input placeholder="XXXX-XXXX-XXXX-XXXX" value={form.cardNumber} onChange={set('cardNumber')} inputMode="numeric" />
+                <input placeholder="XXXX-XXXX-XXXX-XXXX" value={form.cardNumber} onChange={set('cardNumber')} inputMode="numeric" maxLength={23} />
               </label>
-              <label>Name on Card<input placeholder="Name" value={form.nameOnCard} onChange={set('nameOnCard')} /></label>
+              <label>Name on Card<input placeholder="Name" value={form.nameOnCard} onChange={set('nameOnCard')} maxLength={100} /></label>
               <label>CVV<input placeholder="XXX" value={form.cvv} onChange={set('cvv')} maxLength={3} type="password" inputMode="numeric" /></label>
               <label>Date of Expiry<input placeholder="MM/YYYY" value={form.expiry} onChange={set('expiry')} maxLength={7} /></label>
             </>
           )}
           {method === 'UPI' && (
-            <label className="span2">UPI ID<input placeholder="name@bank" value={form.upiId} onChange={set('upiId')} /></label>
+            <label className="span2">UPI ID<input placeholder="name@bank" value={form.upiId} onChange={set('upiId')} maxLength={100} /></label>
           )}
           {method === 'WALLET' && (
             <label className="span2">
@@ -99,7 +117,11 @@ export default function Payment() {
           <div className="span2 right">
             <button className="btn" disabled={busy}>Pay Now</button>
           </div>
-          {isCard && <p className="muted small span2">Demo gateway: use test card 4111 1111 1111 1111, any 3-digit CVV and a future expiry.</p>}
+          <p className="muted small span2">
+            Demo gateway: {isCard && 'test card 4111 1111 1111 1111 succeeds (any 3-digit CVV, future expiry); 4000 0000 0000 0002 is declined and 4000 0000 0000 9995 has insufficient funds.'}
+            {method === 'UPI' && 'any name@bank succeeds; an ID starting with fail@ is declined.'}
+            {method === 'WALLET' && 'payments above ₹10,000 are declined.'}
+          </p>
         </form>
       </div>
     </div>

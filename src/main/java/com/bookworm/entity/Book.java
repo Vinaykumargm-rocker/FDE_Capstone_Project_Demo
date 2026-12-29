@@ -22,6 +22,10 @@ public class Book {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Optimistic lock: two buyers racing for the last copy cannot both succeed. */
+    @Version
+    private Long version;
+
     @Column(nullable = false)
     private String title;
 

@@ -5,6 +5,7 @@ import com.bookworm.entity.OrderItem;
 import com.bookworm.entity.Payment;
 import com.bookworm.entity.PurchaseOrder;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -22,7 +23,7 @@ public final class OrderDtos {
 
     public record CreateOrderRequest(
             @NotNull(message = "addressId is required") Long addressId,
-            String couponCode,
+            @Size(max = 50, message = "couponCode must be at most 50 characters") String couponCode,
             boolean redeemGiftPoints) {
     }
 
@@ -56,13 +57,13 @@ public final class OrderDtos {
     /** Card fields are only used for validation and are never stored; UPI/wallet fields apply to their methods. */
     public record PaymentRequest(
             @NotNull(message = "method is required") Payment.Method method,
-            String cardNumber,
-            String nameOnCard,
-            String cvv,
+            @Size(max = 23, message = "cardNumber is too long") String cardNumber,
+            @Size(max = 100, message = "nameOnCard must be at most 100 characters") String nameOnCard,
+            @Size(max = 4, message = "cvv is too long") String cvv,
             /** Format MM/yyyy. */
-            String expiry,
-            String upiId,
-            String walletProvider) {
+            @Size(max = 7, message = "expiry must be in MM/yyyy format") String expiry,
+            @Size(max = 100, message = "upiId must be at most 100 characters") String upiId,
+            @Size(max = 50, message = "walletProvider must be at most 50 characters") String walletProvider) {
     }
 
     public record PaymentResponse(String message, String paymentReference, Payment.Method method,

@@ -10,6 +10,7 @@ import com.bookworm.repository.BookRepository;
 import com.bookworm.repository.CategoryRepository;
 import com.bookworm.repository.CouponRepository;
 import com.bookworm.repository.OrderRepository;
+import com.bookworm.repository.PaymentRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +55,7 @@ class StoreApiIntegrationTest {
     @Autowired CategoryRepository categories;
     @Autowired CouponRepository coupons;
     @Autowired OrderRepository orders;
+    @Autowired PaymentRepository payments;
 
     @BeforeEach
     void ensureCoupon() {
@@ -219,7 +221,68 @@ class StoreApiIntegrationTest {
                 .andExpect(jsonPath("$.book.rating").value(5.0));
     }
 
+    @Test
+    void declinedCardReturns402_andOrderStaysPending() throws Exception {
+        String token = register();
+        Book book = book("250", 5, category());
+        long addressId = createAddress(token);
+        send(post("/api/cart/items"), token, Map.of("bookId", book.getId(), "quantity", 1));
+        int orderId = JsonPath.read(send(post("/api/orders"), token, Map.of("addressId", addressId))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        send(post("/api/orders/" + orderId + "/payments"), token, cardPayment("4000 0000 0000 0002", "12/2099"))
+                .andExpect(status().isPaymentRequired());
+        send(post("/api/orders/" + orderId + "/payments"), token, cardPayment("4000 0000 0000 9995", "12/2099"))
+                .andExpect(status().isPaymentRequired());
+
+        send(get("/api/orders/" + orderId), token, null).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+        assertThat(books.findById(book.getId()).orElseThrow().getStock()).isEqualTo(5);
+    }
+
+    @Test
+    void cancelStoresGatewayRefundReference() throws Exception {
+        String token = register();
+        int orderId = buy(token, book("250", 5, category()), 1);
+
+        send(post("/api/orders/" + orderId + "/cancel"), token, null).andExpect(status().isOk());
+
+        PurchaseOrder order = orders.findById((long) orderId).orElseThrow();
+        assertThat(payments.findByOrder(order).orElseThrow().getRefundReference()).startsWith("mock_rfd_");
+    }
+
+    @Test
+    void inputValidationRejectsBadRegistrationAndSearch() throws Exception {
+        String email = "val" + SEQ.incrementAndGet() + "@example.com";
+        register(Map.of("name", "x".repeat(101), "email", email, "password", "password123"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.name").exists());
+        register(Map.of("name", "Ok", "email", email, "password", "a1".repeat(40)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
+        register(Map.of("name", "Ok", "email", email, "password", "onlyletters"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
+
+        mvc.perform(get("/api/books").param("minPrice", "500").param("maxPrice", "100"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/books").param("sort", "drop_table")).andExpect(status().isBadRequest());
+        // '%' must be matched literally, not as a wildcard
+        mvc.perform(get("/api/books").param("q", "%")).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void duplicateReviewIsRejected() throws Exception {
+        Book book = book("250", 5, category());
+        String token = register();
+        send(post("/api/books/" + book.getId() + "/reviews"), token, Map.of("rating", 4, "text", "Good"))
+                .andExpect(status().isCreated());
+        send(post("/api/books/" + book.getId() + "/reviews"), token, Map.of("rating", 5, "text", "Again"))
+                .andExpect(status().isConflict());
+    }
+
     // ---------- helpers ----------
+
+    private ResultActions register(Map<String, String> body) throws Exception {
+        return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)));
+    }
 
     private Category category() {
         return categories.save(Category.builder().name("Cat-" + SEQ.incrementAndGet()).build());

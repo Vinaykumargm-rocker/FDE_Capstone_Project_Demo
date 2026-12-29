@@ -14,6 +14,8 @@ import com.bookworm.entity.User;
 import com.bookworm.exception.BadRequestException;
 import com.bookworm.exception.ConflictException;
 import com.bookworm.exception.NotFoundException;
+import com.bookworm.payment.GatewayResult;
+import com.bookworm.payment.PaymentGateway;
 import com.bookworm.repository.AddressRepository;
 import com.bookworm.repository.CartItemRepository;
 import com.bookworm.repository.OrderRepository;
@@ -44,6 +46,7 @@ public class OrderService {
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
     private final PaymentRepository paymentRepository;
+    private final PaymentGateway paymentGateway;
     private final PricingService pricingService;
     private final CartService cartService;
 
@@ -148,12 +151,22 @@ public class OrderService {
     }
 
     private void refund(PurchaseOrder order) {
+        // Refund through the gateway first: if it refuses, nothing else changes (the transaction rolls back).
+        paymentRepository.findByOrder(order).ifPresent(p -> {
+            if (p.getAmount().signum() > 0) {
+                GatewayResult result = paymentGateway.refund(p.getReference(), p.getAmount());
+                if (!result.approved()) {
+                    throw new ConflictException("Refund failed: " + result.message());
+                }
+                p.setRefundReference(result.transactionId());
+            }
+            p.setStatus(Payment.Status.REFUNDED);
+        });
         for (OrderItem line : order.getItems()) {
             Book book = line.getBook();
             book.setStock(book.getStock() + line.getQuantity());
             book.setCopiesSold(Math.max(0, book.getCopiesSold() - line.getQuantity()));
         }
-        paymentRepository.findByOrder(order).ifPresent(p -> p.setStatus(Payment.Status.REFUNDED));
         User owner = userRepository.findById(order.getUser().getId()).orElseThrow();
         owner.setGiftPoints(Math.max(0, owner.getGiftPoints() + order.getPointsRedeemed() - order.getPointsEarned()));
     }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import BookCard from '../components/BookCard.jsx';
 import Cover from '../components/Cover.jsx';
 import { deliveryDate, money } from '../format.js';
 import { useStore } from '../store.jsx';
@@ -10,8 +11,23 @@ const EMPTY_ADDRESS = {
   pinCode: '', phone: '', state: '', country: 'India',
 };
 
+const REQUIRED = [
+  ['firstName', 'First name'], ['lastName', 'Last name'], ['addressLine', 'Address'],
+  ['email', 'Email'], ['city', 'City'], ['state', 'State'],
+];
+
+/** Mirrors the server-side rules so users get instant feedback; the API still validates. */
+function addressProblem(f) {
+  const missing = REQUIRED.find(([k]) => !f[k].trim());
+  if (missing) return `${missing[1]} is required`;
+  if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return 'Email is invalid';
+  if (!/^\d{6}$/.test(f.pinCode)) return 'Pin code must be 6 digits';
+  if (!/^\+?\d{10,13}$/.test(f.phone)) return 'Phone must be 10 to 13 digits';
+  return '';
+}
+
 export default function Cart() {
-  const { user, refreshCart } = useStore();
+  const { user, refreshCart, addToCart } = useStore();
   const navigate = useNavigate();
   const [cart, setCart] = useState(null);
   const [tick, setTick] = useState(0);
@@ -24,6 +40,11 @@ export default function Cart() {
   const [form, setForm] = useState(EMPTY_ADDRESS);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [recommended, setRecommended] = useState([]);
+
+  useEffect(() => {
+    api('/api/books/recommended').then(setRecommended).catch(() => setRecommended([]));
+  }, []);
 
   // Cart + Grand Total preview. A rejected coupon is dropped and its reason shown next to the coupon field.
   useEffect(() => {
@@ -80,6 +101,13 @@ export default function Cart() {
 
   async function checkout() {
     setError('');
+    if (addressId === 'new') {
+      const problem = addressProblem(form);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
     setBusy(true);
     try {
       let id = addressId;
@@ -111,7 +139,11 @@ export default function Cart() {
   }
   const p = cart.pricing;
 
+  const inCart = new Set(cart.items.map((i) => i.book.id));
+  const suggestions = recommended.filter((b) => !inCart.has(b.id));
+
   return (
+    <>
     <div className="cart-layout">
       <div>
         <div className="panel">
@@ -154,15 +186,15 @@ export default function Cart() {
           )}
           {addressId === 'new' && (
             <div className="form two-col">
-              <label>First name<input value={form.firstName} onChange={setField('firstName')} /></label>
-              <label>Last name<input value={form.lastName} onChange={setField('lastName')} /></label>
-              <label className="span2">Address<input value={form.addressLine} onChange={setField('addressLine')} /></label>
-              <label>Email<input type="email" value={form.email} onChange={setField('email')} /></label>
-              <label>City<input value={form.city} onChange={setField('city')} /></label>
-              <label>Pin code<input value={form.pinCode} onChange={setField('pinCode')} maxLength={6} /></label>
-              <label>Phone<input value={form.phone} onChange={setField('phone')} maxLength={13} /></label>
-              <label>State<input value={form.state} onChange={setField('state')} /></label>
-              <label>Country<input value={form.country} onChange={setField('country')} /></label>
+              <label>First name<input value={form.firstName} onChange={setField('firstName')} maxLength={100} /></label>
+              <label>Last name<input value={form.lastName} onChange={setField('lastName')} maxLength={100} /></label>
+              <label className="span2">Address<input value={form.addressLine} onChange={setField('addressLine')} maxLength={200} /></label>
+              <label>Email<input type="email" value={form.email} onChange={setField('email')} maxLength={254} /></label>
+              <label>City<input value={form.city} onChange={setField('city')} maxLength={100} /></label>
+              <label>Pin code<input value={form.pinCode} onChange={setField('pinCode')} maxLength={6} inputMode="numeric" /></label>
+              <label>Phone<input value={form.phone} onChange={setField('phone')} maxLength={13} inputMode="tel" /></label>
+              <label>State<input value={form.state} onChange={setField('state')} maxLength={100} /></label>
+              <label>Country<input value={form.country} onChange={setField('country')} maxLength={100} /></label>
             </div>
           )}
         </div>
@@ -192,6 +224,22 @@ export default function Cart() {
         <button className="btn full" onClick={checkout} disabled={busy}>Pay Now</button>
       </aside>
     </div>
+
+    {suggestions.length > 0 && (
+      <div className="section">
+        <h2>Recommended for You</h2>
+        <div className="scroller">
+          {suggestions.map((b) => (
+            <BookCard
+              key={b.id}
+              book={b}
+              actions={<button className="btn" onClick={async () => { await addToCart(b.id); reload(); }}>Add to Cart</button>}
+            />
+          ))}
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 

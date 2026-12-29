@@ -34,8 +34,12 @@ public class Payment {
     @Column(precision = 10, scale = 2)
     private BigDecimal amount;
 
+    /** Gateway transaction id of the charge. */
     @Column(name = "payment_reference")
     private String reference;
+
+    /** Gateway id of the refund, set when the order is cancelled after payment. */
+    private String refundReference;
 
     /** Masked instrument only (e.g. **** **** **** 1111) - full card data is never stored. */
     private String maskedInstrument;
