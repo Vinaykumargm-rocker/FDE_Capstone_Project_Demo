@@ -1,0 +1,37 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import Navbar from './components/Navbar.jsx';
+import RequireAuth from './components/RequireAuth.jsx';
+import Catalogue from './pages/Catalogue.jsx';
+import BookDetail from './pages/BookDetail.jsx';
+import Login from './pages/Login.jsx';
+import Cart from './pages/Cart.jsx';
+import Payment from './pages/Payment.jsx';
+import Confirmation from './pages/Confirmation.jsx';
+import Orders from './pages/Orders.jsx';
+import Wishlist from './pages/Wishlist.jsx';
+import { useStore } from './store.jsx';
+
+export default function App() {
+  const { ready, toast } = useStore();
+  if (!ready) return <p className="loading">Loading…</p>;
+
+  return (
+    <>
+      <Navbar />
+      {toast && <div className={`toast ${toast.kind}`}>{toast.message}</div>}
+      <main>
+        <Routes>
+          <Route path="/" element={<Catalogue />} />
+          <Route path="/books/:id" element={<BookDetail />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/cart" element={<RequireAuth><Cart /></RequireAuth>} />
+          <Route path="/pay/:orderId" element={<RequireAuth><Payment /></RequireAuth>} />
+          <Route path="/confirmation/:orderId" element={<RequireAuth><Confirmation /></RequireAuth>} />
+          <Route path="/orders" element={<RequireAuth><Orders /></RequireAuth>} />
+          <Route path="/wishlist" element={<RequireAuth><Wishlist /></RequireAuth>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+    </>
+  );
+}

@@ -46,7 +46,14 @@ PurchaseOrder, OrderItem, Payment.
 2. `mvn test` - full customer journey passes on H2.
 3. Run against PostgreSQL and exercise the endpoints with real HTTP calls (results in `docs/api-test-results.md`).
 
-## 6. Manual steps done by the developer
+## 6. UI (vibe coding with Bob)
+Slide 11 lists "AI augmentation on UI: vibe coding with IBM Bob", so Bob also generated a React + Vite front end
+(`frontend/`) directly from the wireframes and the OpenAPI contract: catalogue, product page, cart + address,
+payment, confirmation, orders and wishlist. Verification: `npm run build` succeeds, and the running dev server was
+checked with headless-browser screenshots. This caught a real layout bug (the results column overflowed because the
+CSS grid column had no `min-width: 0`), which Bob fixed and re-checked.
+
+## 7. Manual steps done by the developer
 - Installing PostgreSQL Community Edition (needs administrator rights; an unattended `winget` install stalled on the UAC prompt).
 - Reviewing the generated code and wireframe interpretation.
 - Creating the GitHub repository and pull request.
