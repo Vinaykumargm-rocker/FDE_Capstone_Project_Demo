@@ -68,6 +68,32 @@ curl -X POST localhost:8080/api/cart/items -H "Authorization: Bearer $TOKEN" -H 
   -d '{"bookId":1,"quantity":2}'
 ```
 
+## Web UI (React + Vite)
+
+A UI that follows the wireframes lives in [`frontend/`](frontend). It talks to the API above through a Vite dev-server
+proxy (`/api` -> `http://localhost:8080`), so no CORS setup is needed.
+
+```
+cd frontend
+npm install
+npm run dev        # http://localhost:5173  (backend must be running on :8080)
+npm run build      # production bundle in frontend/dist
+```
+
+| Screen (wireframe) | Route |
+|---|---|
+| Catalogue: categories, search/filters/sort, Recommended, Bestsellers, New Launches | `/` |
+| Product page: details, writer, reviews, Related Reads | `/books/:id` |
+| Cart + delivery address + Grand Total (coupon, gift points) | `/cart` |
+| Payment (card / UPI / wallet) | `/pay/:orderId` |
+| Purchase confirmation | `/confirmation/:orderId` |
+| My Orders: Buy it Again, cancel within 48 h | `/orders` |
+| My Wishlist | `/wishlist` |
+| Login / Register | `/login` |
+
+Book covers are generated placeholders because the seed data has no image URLs.
+
+
 ## Tests
 
 ```
