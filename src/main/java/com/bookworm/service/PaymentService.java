@@ -1,0 +1,151 @@
+package com.bookworm.service;
+
+import com.bookworm.dto.OrderDtos.OrderResponse;
+import com.bookworm.dto.OrderDtos.PaymentRequest;
+import com.bookworm.dto.OrderDtos.PaymentResponse;
+import com.bookworm.entity.Book;
+import com.bookworm.entity.OrderItem;
+import com.bookworm.entity.Payment;
+import com.bookworm.entity.PurchaseOrder;
+import com.bookworm.entity.User;
+import com.bookworm.exception.BadRequestException;
+import com.bookworm.exception.ConflictException;
+import com.bookworm.repository.CartItemRepository;
+import com.bookworm.repository.PaymentRepository;
+import com.bookworm.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.UUID;
+
+/**
+ * Simulated payment gateway: validates the chosen instrument, never stores card data,
+ * and confirms the order on success.
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class PaymentService {
+
+    private static final DateTimeFormatter EXPIRY_FORMAT = DateTimeFormatter.ofPattern("MM/yyyy");
+    private static final String UPI_PATTERN = "^[\\w.\\-]{2,}@[A-Za-z]{2,}$";
+
+    private final OrderService orderService;
+    private final PaymentRepository paymentRepository;
+    private final CartItemRepository cartItemRepository;
+    private final UserRepository userRepository;
+
+    public PaymentResponse pay(User user, Long orderId, PaymentRequest request) {
+        PurchaseOrder order = orderService.findOwned(user, orderId);
+        if (order.getStatus() != PurchaseOrder.Status.PENDING_PAYMENT) {
+            throw new ConflictException("Order is not awaiting payment");
+        }
+        String maskedInstrument = validateAndMask(request);
+
+        User owner = userRepository.findById(user.getId()).orElseThrow();
+        if (owner.getGiftPoints() < order.getPointsRedeemed()) {
+            throw new ConflictException("Gift points balance has changed; please create the order again");
+        }
+        for (OrderItem line : order.getItems()) {
+            if (line.getBook().getStock() < line.getQuantity()) {
+                throw new ConflictException("Insufficient stock for '" + line.getTitle() + "'");
+            }
+        }
+
+        for (OrderItem line : order.getItems()) {
+            Book book = line.getBook();
+            book.setStock(book.getStock() - line.getQuantity());
+            book.setCopiesSold(book.getCopiesSold() + line.getQuantity());
+            cartItemRepository.deleteByUserAndBook(owner, book);
+        }
+        owner.setGiftPoints(owner.getGiftPoints() - order.getPointsRedeemed() + order.getPointsEarned());
+
+        Instant now = Instant.now();
+        order.setStatus(PurchaseOrder.Status.CONFIRMED);
+        order.setPaidAt(now);
+        Payment payment = paymentRepository.save(Payment.builder()
+                .order(order)
+                .method(request.method())
+                .status(Payment.Status.SUCCESS)
+                .amount(order.getTotal())
+                .reference(UUID.randomUUID().toString())
+                .maskedInstrument(maskedInstrument)
+                .createdAt(now)
+                .build());
+
+        return new PaymentResponse("Your purchase of the following reads is successful",
+                payment.getReference(), payment.getMethod(), payment.getStatus(), payment.getAmount(),
+                OrderResponse.from(order));
+    }
+
+    private String validateAndMask(PaymentRequest request) {
+        switch (request.method()) {
+            case CREDIT_CARD, DEBIT_CARD -> {
+                String digits = request.cardNumber() == null ? "" : request.cardNumber().replaceAll("[\\s-]", "");
+                if (!digits.matches("\\d{16}") || !passesLuhn(digits)) {
+                    throw new BadRequestException("Invalid card number");
+                }
+                if (isBlank(request.nameOnCard())) {
+                    throw new BadRequestException("Name on card is required");
+                }
+                if (request.cvv() == null || !request.cvv().matches("\\d{3}")) {
+                    throw new BadRequestException("CVV must be 3 digits");
+                }
+                validateExpiry(request.expiry());
+                return "**** **** **** " + digits.substring(12);
+            }
+            case UPI -> {
+                if (request.upiId() == null || !request.upiId().matches(UPI_PATTERN)) {
+                    throw new BadRequestException("Invalid UPI id");
+                }
+                return request.upiId();
+            }
+            case WALLET -> {
+                if (isBlank(request.walletProvider())) {
+                    throw new BadRequestException("Wallet provider is required");
+                }
+                return request.walletProvider().trim();
+            }
+        }
+        throw new BadRequestException("Unsupported payment method");
+    }
+
+    private void validateExpiry(String expiry) {
+        if (isBlank(expiry)) {
+            throw new BadRequestException("Expiry date is required (MM/yyyy)");
+        }
+        try {
+            if (YearMonth.parse(expiry.trim(), EXPIRY_FORMAT).isBefore(YearMonth.now())) {
+                throw new BadRequestException("Card has expired");
+            }
+        } catch (DateTimeParseException ex) {
+            throw new BadRequestException("Expiry date must be in MM/yyyy format");
+        }
+    }
+
+    static boolean passesLuhn(String digits) {
+        int sum = 0;
+        boolean doubleIt = false;
+        for (int i = digits.length() - 1; i >= 0; i--) {
+            int d = digits.charAt(i) - '0';
+            if (doubleIt) {
+                d *= 2;
+                if (d > 9) {
+                    d -= 9;
+                }
+            }
+            sum += d;
+            doubleIt = !doubleIt;
+        }
+        return sum % 10 == 0;
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+}
