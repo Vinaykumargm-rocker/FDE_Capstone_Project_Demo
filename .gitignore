@@ -29,3 +29,11 @@ local.properties.*
 *.iml
 .DS_Store
 Thumbs.db
+# Local-only publishing helpers (kept on disk, not committed)
+scripts/push-to-github.ps1
+scripts/open-pr.ps1
+scripts/prepush-check.ps1
+.bob/skills/publish-to-github/
+
+# Exported OpenAPI spec for drift check
+openapi.generated.yaml

@@ -21,8 +21,8 @@ function addressProblem(f) {
   const missing = REQUIRED.find(([k]) => !f[k].trim());
   if (missing) return `${missing[1]} is required`;
   if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return 'Email is invalid';
-  if (!/^\d{6}$/.test(f.pinCode)) return 'Pin code must be 6 digits';
-  if (!/^\+?\d{10,13}$/.test(f.phone)) return 'Phone must be 10 to 13 digits';
+  if (!/^[1-9]\d{5}$/.test(f.pinCode)) return 'Pin code must be 6 digits and cannot start with 0';
+  if (!/^(\+91)?[6-9]\d{9}$/.test(f.phone)) return 'Phone must be a 10-digit Indian mobile number starting with 6-9';
   return '';
 }
 
@@ -36,6 +36,7 @@ export default function Cart() {
   const [couponError, setCouponError] = useState('');
   const [redeem, setRedeem] = useState(false);
   const [addresses, setAddresses] = useState([]);
+  const [states, setStates] = useState([]);
   const [addressId, setAddressId] = useState('new');
   const [form, setForm] = useState(EMPTY_ADDRESS);
   const [error, setError] = useState('');
@@ -65,6 +66,10 @@ export default function Cart() {
       });
     return () => { cancelled = true; };
   }, [coupon, redeem, tick]);
+
+  useEffect(() => {
+    api('/api/addresses/states').then(setStates).catch((e) => setError(e.message));
+  }, []);
 
   useEffect(() => {
     api('/api/addresses').then((list) => {
@@ -194,7 +199,13 @@ export default function Cart() {
               <label>City<input value={form.city} onChange={setField('city')} maxLength={100} /></label>
               <label>Pin code<input value={form.pinCode} onChange={setField('pinCode')} maxLength={6} inputMode="numeric" /></label>
               <label>Phone<input value={form.phone} onChange={setField('phone')} maxLength={13} inputMode="tel" /></label>
-              <label>State<input value={form.state} onChange={setField('state')} maxLength={100} /></label>
+              <label>
+                State
+                <select value={form.state} onChange={setField('state')}>
+                  <option value="">Select state</option>
+                  {states.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
               <label>Country<input value={form.country} onChange={setField('country')} maxLength={100} /></label>
             </div>
           )}

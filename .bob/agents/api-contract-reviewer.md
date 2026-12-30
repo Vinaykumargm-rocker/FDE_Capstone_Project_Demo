@@ -13,4 +13,4 @@ what the service can throw (`NotFoundException` 404, `ConflictException` 409, va
 rule versus `SecurityConfig`. Then do the reverse: controller methods that have no spec entry.
 
 Report a table: Operation, Spec says, Code does, Verdict (match / mismatch / missing). End with the shortest list of
-changes needed. Do not edit files. You may read `docs/openapi.generated.yaml` (the export of the running app) to save time.
+changes needed. Do not edit files. You may read `backend/target/openapi.generated.yaml` (the export of the running app, if it exists) to save time.

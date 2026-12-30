@@ -13,7 +13,7 @@ Check each changed file against this list:
    secrets, tokens or passwords in code, logs or docs; passwords are never returned.
 3. Money, stock and gift points change exactly once (optimistic `@Version`, order row lock); refunds exclude the delivery
    charge.
-4. Database: applied Flyway migrations (V1-V4) are untouched; new columns have a new migration.
+4. Database: applied Flyway migrations (V1-V6) are untouched; new columns have a new migration.
 5. Tests: the new behaviour has an integration test including the error paths.
 6. Minimal change: no unrelated refactors.
 

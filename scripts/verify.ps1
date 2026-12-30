@@ -3,13 +3,14 @@
 # local secret cannot hide a missing-secret problem, and it is always put back.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
-$local = Join-Path $root 'local.properties'
+$backend = Join-Path $root 'backend'
+Set-Location $backend
+$local = Join-Path $backend 'local.properties'
 $aside = "$local.verify-bak"
 $moved = $false
 try {
     if (Test-Path $local) { Move-Item $local $aside; $moved = $true }
-    & "$root\mvnw.cmd" -B verify
+    & "$backend\mvnw.cmd" -B verify
     if ($LASTEXITCODE -ne 0) { throw "mvn verify failed ($LASTEXITCODE)" }
 } finally {
     if ($moved) { Move-Item $aside $local }

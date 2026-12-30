@@ -7,7 +7,7 @@ description: Use when the user wants to start Book Worm locally for a demo or ma
 
 1. **PostgreSQL** must be running with database `bookworm` (default user/password `postgres`/`postgres`, port 5432; see
    README). If it is not running, tell the user how to start their installation; do not install anything.
-2. **JWT secret:** `JWT_SECRET` env var or a git-ignored `local.properties` with `app.jwt.secret=...`. Do not read or print
+2. **JWT secret:** `JWT_SECRET` env var or a git-ignored `backend/local.properties` with `app.jwt.secret=...`. Do not read or print
    it; if neither exists, tell the user to create one.
 3. **Start** (long-running, so use `background: true`):
    `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-local.ps1 -MockCarrier -Frontend`

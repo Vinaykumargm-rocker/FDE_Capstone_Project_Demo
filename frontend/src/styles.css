@@ -142,6 +142,9 @@ input:focus, select:focus { outline: 2px solid var(--blue); }
 .status.confirmed { background: #198038; }
 .status.cancelled { background: #8a3038; }
 .status.pending_payment { background: #8e6a00; }
+.status.submitted { background: #8e6a00; }
+.status.approved, .status.added { background: #198038; }
+.status.rejected { background: #8a3038; }
 .subpanel { background: var(--card-2); padding: 1rem; margin-top: 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; max-width: 520px; }
 .subpanel label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }
 .subpanel label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
@@ -162,3 +165,11 @@ input:focus, select:focus { outline: 2px solid var(--blue); }
 .writer .grow { min-width: 0; }
 .avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: flex; align-items: center; justify-content: center; background: var(--blue); color: white; font-weight: 700; font-size: 1.4rem; }
 .writers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+
+/* admin workspace */
+.admin-table { width: 100%; border-collapse: collapse; background: var(--card); margin-top: 1rem; }
+.admin-table th, .admin-table td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid #393939; vertical-align: top; }
+.admin-table th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+textarea { background: #393939; color: var(--text); border: 0; border-bottom: 1px solid #6f6f6f; padding: 0.55rem 0.7rem; font: inherit; resize: vertical; }
+fieldset.checks { border: 1px solid #525252; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+.form label.inline, .form.two-col label.inline { flex-direction: row; align-items: center; gap: 0.4rem; }

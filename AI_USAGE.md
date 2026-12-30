@@ -1,7 +1,7 @@
 # How IBM Bob was used
 
 This document records how the agentic IDE (IBM Bob, Agent mode) was used to design and build the backend, in the
-order the work happened. It is submitted in place of a recorded video walkthrough.
+order the work happened. It accompanies the recorded video walkthrough.
 
 ## 1. Understanding the brief
 - Bob read the capstone PowerPoint (`office_read`): objective, customer journey (slide 3), technology components
@@ -49,7 +49,7 @@ PurchaseOrder, OrderItem, Payment.
 ## 5. Verification loop
 1. `mvn compile` after the first generation - clean.
 2. `mvn test` - full customer journey passes on H2.
-3. Run against PostgreSQL and exercise the endpoints with real HTTP calls (results in `docs/api-test-results.md`).
+3. Run against PostgreSQL and exercise the endpoints with real HTTP calls (the results file was removed later because it was stale, see section 16).
 
 ## 6. UI (vibe coding with Bob)
 Slide 11 lists "AI augmentation on UI: vibe coding with IBM Bob", so Bob also generated a React + Vite front end
@@ -148,7 +148,7 @@ Slide 12 says to write the spec before the code. For this feature Bob did exactl
    thread: a modify during `gateway.charge(...)` (payment gets 409, the charge is refunded, the order keeps the modified
    lines) and two simultaneous returns of every copy (exactly one 201 and one 400). Bob also pulled the shared helpers of
    the old test class into `ApiTestSupport` so both classes share one Spring context.
-5. **Checked against the spec afterwards.** `docs/openapi.generated.yaml` is the export from the running app. Bob compared
+5. **Checked against the spec afterwards.** The export from the running app (now written to the git-ignored `backend/target/openapi.generated.yaml`) was used. Bob compared
    paths, methods, operation ids and schema properties with the hand-written spec: they match, except that the app does
    not document the 400/404/409 responses (they are only in the hand-written spec) and `quantity` is not marked required
    in the export (a missing quantity is rejected anyway by `@Min(1)`).
@@ -185,19 +185,97 @@ the code and the tests. Decisions Bob made **without asking** (please review the
   cross-sell query when a `join y.book b` followed an entity join; it was rewritten as an entity join.
 - **Found only by the live check on PostgreSQL:** a customer calling /api/admin/** got 401 instead of 403 (MockMvc did not show
   it). Tomcat's error dispatch to /error was itself secured, so the 403 turned into 401. /error is now permitted.
-- **ICA agent:** still not run. `docs/ICA_TESTGEN.md` is only an input pack (spec path, setup, a prompt) for the owner.
+- **ICA agent:** still not run. the input pack in `docs/TESTING.md` section 7 is only a pack (spec path, setup, a prompt) for the owner.
 
 ## 14. Bob project setup (added at the end)
 The application was built with Bob's default modes and tools, **without** a project setup. Once everything worked, Bob
 was asked to add the setup so the project can be demonstrated and reused: `AGENTS.md`, `.bob/rules`, `.bob/settings.json`
 with a guard hook, `.bob/custom_modes.yaml`, `.bob/skills`, `.bob/agents`, `.bob/mcp.json`, `.bobignore` and `scripts/`
-(`scripts/README.md` lists them). File formats and locations were checked against the Bob documentation.
+(section 16 lists what was later taken out of git). File formats and locations were checked against the Bob documentation.
 - **Tested:** the guard hook was fed sample tool calls and blocked/allowed the right ones; `scripts/check-spec.py` and
   `scripts/prepush-check.ps1` were run on this repository.
 - **Not tested:** that the Bob IDE picks up each skill, persona and mode (that needs a trusted workspace and a new
   task); `scripts/run-local.ps1` and `scripts/verify.ps1` were written from the commands already used by hand.
 - **MCP:** no MCP server is configured. Bob looked for one worth having: the PostgreSQL server from the MCP project is
   archived and unmaintained, and a GitHub server needs a token that must not be committed.
-- **The push:** the repository link and token are in the git-ignored `.env`. `scripts/push-to-github.ps1` sends the token
-  as a one-off HTTP header, so it is never written to `.git/config`, the remote URL or the console. Before pushing,
-  `scripts/prepush-check.ps1` checks `.gitignore` coverage, tracked files and token-like strings in all history.
+- **The push:** the repository link and token are in the git-ignored `.env`. The publishing helper scripts (push, open PR,
+  pre-push check) send the token as a one-off HTTP header, so it is never written to `.git/config`, the remote URL or the
+  console, and they check `.gitignore` coverage and token-like strings in all history. They are now kept locally and are
+  not in the repository (section 16).
+
+## 15. Improvement round: addresses, payment concurrency, book requests
+After the app was finished, the owner asked Bob for suggestions and to analyse which were worth doing. Bob recommended
+three things, called two others optional or unsuitable, and a plan (`improvements-plan.md`, outside the repo) was agreed before any code.
+- **Done:** (1) address validation, (2) concurrency hardening in payment, (3) a book-request feature with an admin page.
+- **Not done, on purpose:** a real payment gateway (Razorpay test mode would work but replaces the wireframe's card
+  form), and calling Bob Shell from the app as a customer chatbot. In `bob run` all tools are pre-approved, so
+  customer text could trigger shell or file actions on the server; I could also not verify that Bob may be used as a
+  customer-facing runtime. Bob suggested a rule-based flow instead, which is what the book-request feature is.
+- **Spec first again** (`docs/openapi.yaml`), then Flyway V5 and V6, code and tests. The hand spec and the exported
+  spec match (`scripts/check-spec.py`: 52 operations, 37 schemas).
+
+Decisions Bob made **without asking** (please review them):
+- **States:** 36 entries, the 28 states plus the 8 union territories. The list the owner pasted had only 28 (it was missing
+  Delhi, Chandigarh, Puducherry, Jammu and Kashmir, Ladakh, Lakshadweep, Andaman and Nicobar, Dadra and Nagar Haveli and
+  Daman and Diu). Capitals are not stored. `GET /api/addresses/states` feeds the UI dropdown. Addresses already stored
+  with free text are untouched. PIN `[1-9]\d{5}`; phone `(+91)?[6-9]\d{9}`.
+- **Not verified:** how Amazon or Flipkart validate addresses. Only general knowledge was used; nothing was looked up.
+- **Payment lock:** `pay()` takes a `SELECT ... FOR UPDATE` on the order. A proof test (`twoConcurrentPayments...`) was
+  run with the lock removed and it failed (charged twice), then passed with the lock. One old test (a modify racing a
+  payment) asserted the old behaviour and was **rewritten**: the modify now waits and gets 409.
+- **V5:** `check (stock >= 0)` and one payment row per order. The live database was checked for violating rows first (none).
+  The same two rules are also on the entities because the H2 tests do not run Flyway.
+- **Still true:** the gateway call runs inside the database transaction; stock is not reserved at order creation; unpaid
+  orders do not expire.
+- **Book requests:** ISBN optional; checksum checked (400 if wrong); Open Library lookup sets `verified`; a failed lookup
+  never blocks the request. The lookup runs outside the database transaction. Statuses `SUBMITTED, APPROVED, REJECTED,
+  ADDED`. Customers see only their own requests.
+- **Admin UI:** one `/admin` page in the same React app, shown only to `ADMIN` users (the server is the real guard).
+  At this point only book requests were on it; the catalogue tabs came in section 16.
+- **Honest limit:** this computer cannot reach openlibrary.org (a plain PowerShell request also timed out), so the real
+  site was **not** called. The live PostgreSQL run showed the "could not be reached" fallback working. The client was
+  tested against a local fake server instead (redirect, 404, 500, unreachable). Run it on a machine with internet to see
+  "verified" for ISBN 978-0-14-032872-1.
+- **Tests:** 61 backend tests (including 3 for the Open Library client); `npm run build` passes. Live PostgreSQL run applied V5 and V6 and
+  exercised states, book requests and admin review over HTTP. The admin page was **not** clicked through in a browser.
+
+## 16. Admin separation, restructure and repository audit
+The owner said the admin experience was "totally mess" (an admin manages books, authors and book requests, but also saw
+the customer features), that too many files were committed, and asked for seven design documents and a `backend` folder.
+Nothing from this round is committed yet; it is in the working tree on top of PR #1.
+
+**Admin (spec first again, then code, test, UI)**
+- `docs/openapi.yaml` gained `GET /api/admin/books` (every book with stock, delivery days and category ids) and
+  `PUT /api/admin/authors/{id}`. Reason: the public endpoints hide stock and the author list had no edit. 54 operations now.
+- The admin UI is one page `/admin` with four tabs: Books, Authors, Categories, Book requests (add and edit; **no delete**:
+  orders keep snapshots, so a delete would break history).
+- A user with role `ADMIN` is routed only to `/admin` and gets a separate top bar (no cart, orders, wishlist). A customer
+  has no `/admin` route. **This is a UI rule only**: the server still lets an admin call customer endpoints. Bob did not
+  change that without being asked.
+- New test `adminListsEveryBookWithEditableFieldsAndEditsAnAuthor`. Last full run: 62 backend tests pass and the UI build
+  passes. **The admin screens were not clicked through in a browser**; only the endpoints behind them are tested.
+- Postman folder 8 gained "List all books" and "Edit author". While reading it Bob found that the six older request bodies in that folder had stray backslashes before every quote (invalid JSON); they were repaired. The collection was **not** run in Postman, only checked as JSON.
+
+**Restructure**
+- `pom.xml`, `mvnw`, `.mvn/` and `src/` moved into `backend/` with `git mv` (history is kept). `local.properties` now lives
+  in `backend/` (the app imports `./local.properties` relative to the working directory). Scripts, the CI workflow, the
+  Bob skills, rules, agents and the docs were updated for the new paths.
+
+**Audit of what was committed (Bob's decisions, please review)**
+- Removed: `docs/openapi.generated.yaml` (a generated copy that goes stale; the export now goes to the git-ignored
+  `backend/target/openapi.generated.yaml`), `docs/api-test-results.md` (from the old 20-test run, so misleading),
+  `docs/DESIGN.md` and `docs/ICA_TESTGEN.md` (their content moved into the new documents), `scripts/README.md`.
+- Taken out of git but kept on disk (and added to `.gitignore`): `scripts/push-to-github.ps1`, `open-pr.ps1`,
+  `prepush-check.ps1` and `.bob/skills/publish-to-github/`. Bob wrote them for the owner's publishing steps; they are not part of the app.
+- The video script `WALKTHROUGH.md` moved out of the repository to the workspace folder.
+- **Old commits still contain the removed files**: history was not rewritten, and a force push was not requested.
+- Kept: `AGENTS.md` and `.bob/` (the Bob setup is a deliverable), `docs/openapi.yaml`, the Postman collection and the
+  screenshots (now used by the new documents), CI.
+
+**New documents** in `docs/`: `PRODUCT-REQUIREMENTS.md`, `DESIGN-SYSTEM.md`, `ARCHITECTURE.md`, `TESTING.md`,
+`DATABASE-SCHEMA.md`, `API-DOCUMENTATION.md`, `SECURITY.md`. Bob wrote them from the code, the migrations and the test
+results of this repository. They contain no measurements that were not made: the contrast figures in `DESIGN-SYSTEM.md`
+were calculated by hand, and `SECURITY.md` is a review by reading, not a penetration test.
+
+**Still not verified:** Open Library from this PC (only the fake-server test), the admin UI in a browser, and how
+real shops validate addresses.

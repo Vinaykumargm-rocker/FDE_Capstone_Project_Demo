@@ -13,5 +13,5 @@ PENDING_PAYMENT, 48-hour cancellation, 7-day return window from delivery, partia
 exclude the delivery charge, guests not seeing members-only categories.
 
 Output a table: id, endpoint, preconditions, request, expected status, expected body checks, and whether an existing test
-in `src/test/java` already covers it (search for it). Do not edit files. State clearly that this is Bob's analysis and
+in `backend/src/test/java` already covers it (search for it). Do not edit files. State clearly that this is Bob's analysis and
 not output of the ICA agent from slide 11.

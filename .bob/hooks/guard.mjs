@@ -45,7 +45,7 @@ function check(tool, input, cwd) {
       return 'force-pushing is not allowed in this project.';
     }
     if (/git\s+remote\s+(add|set-url)\b[^\n]*:\/\/[^/\s]*@/.test(cmd)) {
-      return 'a git remote URL must not contain credentials; use scripts/push-to-github.ps1.';
+      return 'a git remote URL must not contain credentials; use a credential helper or the git-ignored .env.';
     }
     if (/\b(cat|type|more|less|head|tail|gc|Get-Content|Select-String|sls|findstr|grep|rg)\b[^\n|;&]*\.env\b/.test(cmd)) {
       return '.env contains secrets and must not be printed.';

@@ -1,5 +1,5 @@
 # Starts the app for a demo. Needs PostgreSQL running with database "bookworm" (see README) and a JWT secret
-# (JWT_SECRET env var or the git-ignored local.properties).
+# (JWT_SECRET env var or the git-ignored backend/local.properties).
 #   -MockCarrier   shipments advance every few seconds, so returns can be tried (off by default in the app)
 #   -AdminEmail    create/promote this admin at startup; the password is read from APP_ADMIN_PASSWORD or prompted
 #   -Frontend      also start the Vite dev server (http://localhost:5173) in another window
@@ -10,10 +10,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
+$backend = Join-Path $root 'backend'
+Set-Location $backend
 
-if (-not $env:JWT_SECRET -and -not (Test-Path (Join-Path $root 'local.properties'))) {
-    throw 'No JWT secret: set JWT_SECRET or create local.properties with app.jwt.secret=<32+ random characters>.'
+if (-not $env:JWT_SECRET -and -not (Test-Path (Join-Path $backend 'local.properties'))) {
+    throw 'No JWT secret: set JWT_SECRET or create backend/local.properties with app.jwt.secret=<32+ random characters>.'
 }
 if ($MockCarrier) {
     $env:APP_SHIPPING_MOCK_CARRIER_ENABLED = 'true'
@@ -31,4 +32,4 @@ if ($Frontend) {
     Start-Process powershell -ArgumentList '-NoProfile', '-Command', "cd '$root\frontend'; npm.cmd install; npm.cmd run dev"
 }
 Write-Host 'Backend: http://localhost:8080  Swagger UI: http://localhost:8080/swagger-ui.html'
-& "$root\mvnw.cmd" spring-boot:run
+& "$backend\mvnw.cmd" spring-boot:run

@@ -2,7 +2,7 @@
 
 Usage:
     python scripts/check-spec.py docs/openapi.yaml
-    python scripts/check-spec.py docs/openapi.yaml docs/openapi.generated.yaml
+    python scripts/check-spec.py docs/openapi.yaml backend/target/openapi.generated.yaml
 
 Needs PyYAML (pip install pyyaml). Exit code 1 when something is wrong.
 """
