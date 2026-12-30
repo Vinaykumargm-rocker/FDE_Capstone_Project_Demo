@@ -1,6 +1,6 @@
 :root {
-  --bg: #000000;
-  --nav: #161616;
+  --bg: #161616;
+  --nav: #0d0d0d;
   --card: #262626;
   --card-2: #333333;
   --text: #f4f4f4;
@@ -150,3 +150,11 @@ input:focus, select:focus { outline: 2px solid var(--blue); }
   .pay-body { flex-direction: column; }
   .pay-tabs { width: 100%; display: flex; }
 }
+
+.breadcrumbs { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.75rem; }
+.breadcrumbs a { color: #78a9ff; }
+.breadcrumbs span { margin: 0 0.4rem; }
+.writer { display: flex; gap: 1rem; align-items: flex-start; }
+.writer .grow { min-width: 0; }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: flex; align-items: center; justify-content: center; background: var(--blue); color: white; font-weight: 700; font-size: 1.4rem; }
+.writers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }

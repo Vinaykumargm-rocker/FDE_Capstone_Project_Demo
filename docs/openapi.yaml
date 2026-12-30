@@ -447,6 +447,20 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/brands:
+    get:
+      tags:
+      - Catalogue
+      operationId: brands
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
   /api/books:
     get:
       tags:
@@ -464,6 +478,11 @@ paths:
         schema:
           type: string
       - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: brand
         in: query
         required: false
         schema:
@@ -596,6 +615,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/BookSummary"
+  /api/authors:
+    get:
+      tags:
+      - Catalogue
+      operationId: authors
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuthorResponse"
   /api/authors/{id}:
     get:
       tags:

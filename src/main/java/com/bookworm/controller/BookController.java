@@ -40,18 +40,25 @@ public class BookController {
         return bookService.categories();
     }
 
+    /** Brands (publishers) for the "Browse the brands" step. */
+    @GetMapping("/brands")
+    public List<String> brands() {
+        return bookService.brands();
+    }
+
     @GetMapping("/books")
     public PageResponse<BookSummary> search(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String language,
+            @RequestParam(required = false) String brand,
             @RequestParam(required = false) Book.Format format,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(defaultValue = "relevance") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
-        return bookService.search(category, q, language, format, minPrice, maxPrice, sort, page, size);
+        return bookService.search(category, q, language, brand, format, minPrice, maxPrice, sort, page, size);
     }
 
     @GetMapping("/books/bestsellers")
@@ -89,6 +96,11 @@ public class BookController {
     public ReviewResponse addReview(@AuthenticationPrincipal User user, @PathVariable Long id,
                                     @Valid @RequestBody ReviewRequest request) {
         return bookService.addReview(user, id, request);
+    }
+
+    @GetMapping("/authors")
+    public List<AuthorResponse> authors() {
+        return bookService.authors();
     }
 
     @GetMapping("/authors/{id}")

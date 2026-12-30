@@ -37,9 +37,14 @@ PurchaseOrder, OrderItem, Payment.
 - Errors use RFC 7807 `ProblemDetail`; validation errors list every invalid field.
 
 ## 4. Generated and reviewed artefacts
-- OpenAPI contract: `docs/openapi.yaml` (exported from the running application and checked against the wireframes).
+- OpenAPI contract: `docs/openapi.yaml`. **Honest note on order of work:** slide 12 says "spec, then code". For the first
+  version I built the code from the wireframes and exported the spec from the running app afterwards, so that part was
+  code-first. From the review round (section 11) onward, new endpoints are written into `docs/openapi.yaml` first, reviewed,
+  and only then implemented.
 - Spring Boot project: 12 entities, 11 repositories, 8 services, 6 controllers, security, error handling, data seeder.
-- Tests (Bob wrote them, then ran `mvn test`): 5 unit + 11 integration tests, all passing.
+- Tests (Bob wrote them, then ran `mvn verify`): 5 unit + 15 integration tests, all passing.
+- Test generation: the tests were written by Bob inside the IDE. I have **not** run the separate "ICA agent / API test
+  case generator" that slide 11 mentions, so no output from it is claimed here.
 
 ## 5. Verification loop
 1. `mvn compile` after the first generation - clean.
@@ -82,10 +87,39 @@ These were found by executing the app, not by reading code.
 ## 9. What I (the developer) did and decided
 - Chose scope: payment gateway as an abstraction with a mock (not a real gateway), Docker skipped (not in the slides and
   not verifiable on my machine), admin features left out (not in the wireframes).
-- Provided the PostgreSQL binaries, reviewed the generated code and the wireframe interpretation, set the black page background to
-  match the wireframe.
+- Provided the PostgreSQL binaries, reviewed the generated code and the wireframe interpretation, set the charcoal (#161616) page background to match the wireframe.
 - Creating the GitHub repository, pull request and submission.
 
 ## 10. Known limitations (deliberately not built)
-No login rate limiting; coupons are reusable; pending orders never expire and do not reserve stock; "My Writers" nav item
-from the wireframe is not implemented; payments use a mock gateway.
+Slide 4 (architecture) lists more than the wireframes show. Not built yet:
+- **Member:** roles and entitlements (every user is a customer), guest browsing is supported but there is no role model.
+  Logout is client-side only (the JWT is discarded; there is no server-side revocation).
+- **Store:** creating stores, catalogs and store policies, and any admin API for managing books or authors.
+- **Catalog:** browsing by entitlement and up-sell / cross-sell products. (Brands are covered by the publisher field.)
+- **Order:** modify order and return order. (Create, checkout, confirm, cancel, history, gift points and coupons exist.)
+- **Shipping:** shipment status and return shipment. (Delivery estimate exists; there is no shipping-rate calculation
+  beyond the flat delivery charge.)
+- Also: no login rate limiting; coupons are reusable; pending orders never expire and do not reserve stock; payments use
+  a mock gateway; book covers are generated placeholders, not real images.
+
+I earlier said admin features were "not in the wireframes". That was true of the wireframes but wrong against slide 4,
+which lists them. Modify order, return order and shipments are specified in `docs/openapi.yaml` first and wait for review.
+
+## 11. Review round (third session)
+An external review checklist was pasted into Bob. Bob checked each claim against the slides and the code before acting:
+- Confirmed by reading slide 4 as an image: the architecture gaps above are real.
+- **Gift-point double spend:** sequential reuse was already blocked by a balance check at payment time, but two
+  simultaneous payments could both pass it. Fixed with an optimistic-lock `@Version` on `User` and `PurchaseOrder` (Flyway
+  `V2__optimistic_locking.sql`; V1 untouched).
+- **Charged card, then failure:** if anything failed after the gateway charge (for example the last copy was taken), the
+  customer stayed charged. `PaymentService` now refunds through the gateway and logs a "MANUAL ACTION NEEDED" line if the
+  refund itself fails.
+- Three tests prove it. My first versions of the two concurrency tests passed for the wrong reason: MockMvc runs on the
+  test thread inside the payment transaction, so the "concurrent" write never conflicted. Bob noticed the 200 status where
+  409 was expected and moved the interfering write to a separate thread.
+- **JWT secret:** no default value in `application.properties`. The app refuses to start without `JWT_SECRET` (or a
+  git-ignored `local.properties`); the test profile has its own throwaway secret.
+- **Added from the wireframes/slides:** brands filter (`GET /api/brands`, `brand` parameter), "My Writers" page
+  (`GET /api/authors`), breadcrumbs, author photo or initials avatar, "Use Saved Address", charcoal `#161616` background,
+  Maven wrapper (`./mvnw`).
+- Not done by Bob: pushing, opening the PR, giving the manager access, recording the video.

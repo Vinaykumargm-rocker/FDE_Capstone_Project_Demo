@@ -59,14 +59,17 @@ Prerequisites: JDK 21, Maven 3.9+, PostgreSQL 14+ (Community Edition).
    ```
 2. Start the application (Flyway creates the tables from `db/migration`; demo books/coupons are seeded on first start):
    ```
-   mvn clean install
-   mvn spring-boot:run
+   ./mvnw clean install      # or "mvn" if Maven is installed; on Windows use mvnw.cmd
+   ./mvnw spring-boot:run
    ```
 3. Open `http://localhost:8080/swagger-ui.html` or call the API with Insomnia/curl.
 
 Configuration (environment variables, see `src/main/resources/application.properties`):
 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `SERVER_PORT`.
-Use a long random `JWT_SECRET` outside local development.
+
+**`JWT_SECRET` has no default and the app will not start without it.** Use 32+ random characters, either as an
+environment variable (`$env:JWT_SECRET="..."` in PowerShell, `export JWT_SECRET=...` elsewhere) or, for local runs only,
+as a line `app.jwt.secret=...` in a git-ignored `local.properties` file next to `pom.xml`.
 
 ## Quick API walkthrough
 
@@ -144,4 +147,4 @@ src/main/java/com/bookworm
 - Payment uses a mock gateway; a real provider means adding another `PaymentGateway` implementation and setting
   `app.payment.gateway`.
 - `Book` has an optimistic-lock `@Version`, so two concurrent last-copy purchases cannot both succeed (the loser gets 409).
-- Not implemented: login rate limiting, single-use coupons, expiry of unpaid orders, the "My Writers" menu item.
+- Not implemented: roles/entitlements, store and catalog admin, modify/return order, shipments, login rate limiting, single-use coupons, expiry of unpaid orders (see `docs/DESIGN.md`).

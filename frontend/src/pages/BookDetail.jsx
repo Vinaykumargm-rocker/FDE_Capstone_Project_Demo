@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import Avatar from '../components/Avatar.jsx';
 import BookCard from '../components/BookCard.jsx';
 import Cover from '../components/Cover.jsx';
 import { deliveryDate, dateTime, money } from '../format.js';
@@ -55,6 +56,17 @@ export default function BookDetail() {
 
   return (
     <div className="detail">
+      <nav className="breadcrumbs" aria-label="Breadcrumb">
+        <Link to="/">Home</Link>
+        {book.categories[0] && (
+          <>
+            <span>›</span>
+            <Link to={`/?category=${encodeURIComponent(book.categories[0])}`}>{book.categories[0]}</Link>
+          </>
+        )}
+        <span>›</span>
+        {book.title}
+      </nav>
       <div className="detail-top panel">
         <Cover book={book} size="lg" />
         <div className="detail-info">
@@ -87,8 +99,13 @@ export default function BookDetail() {
 
       <div className="panel">
         <h2>About the writer</h2>
-        <h3>{author.name}</h3>
-        <p className="muted">{author.bio || 'No biography available.'}</p>
+        <div className="writer">
+          <Avatar author={author} />
+          <div className="grow">
+            <h3>{author.name}</h3>
+            <p className="muted">{author.bio || 'No biography available.'}</p>
+          </div>
+        </div>
       </div>
 
       <div className="panel">

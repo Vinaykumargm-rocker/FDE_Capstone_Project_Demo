@@ -29,7 +29,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**", "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html", "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/books/recommended").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/books/**", "/api/categories/**",
+                        .requestMatchers(HttpMethod.GET, "/api/books/**", "/api/categories/**", "/api/brands",
                                 "/api/authors/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

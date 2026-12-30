@@ -10,7 +10,10 @@ import com.bookworm.repository.BookRepository;
 import com.bookworm.repository.CategoryRepository;
 import com.bookworm.repository.CouponRepository;
 import com.bookworm.repository.OrderRepository;
+import com.bookworm.entity.User;
+import com.bookworm.payment.PaymentGateway;
 import com.bookworm.repository.PaymentRepository;
+import com.bookworm.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,9 +34,15 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -56,6 +66,8 @@ class StoreApiIntegrationTest {
     @Autowired CouponRepository coupons;
     @Autowired OrderRepository orders;
     @Autowired PaymentRepository payments;
+    @Autowired UserRepository users;
+    @SpyBean PaymentGateway gateway;
 
     @BeforeEach
     void ensureCoupon() {
@@ -222,6 +234,78 @@ class StoreApiIntegrationTest {
     }
 
     @Test
+    void chargedCardIsRefunded_whenLastCopyIsTakenDuringPayment() throws Exception {
+        String token = register();
+        Book book = book("250", 1, category());
+        int orderId = pendingOrder(token, book, false);
+
+        // Another customer buys the last copy while this payment is being charged.
+        doAnswer(call -> {
+            inSeparateTransaction(() -> {
+                Book other = books.findById(book.getId()).orElseThrow();
+                other.setStock(0);
+                books.save(other);
+            });
+            return call.callRealMethod();
+        }).when(gateway).charge(any(), any(), any());
+
+        send(post("/api/orders/" + orderId + "/payments"), token, cardPayment(VALID_CARD, "12/2099"))
+                .andExpect(status().isConflict());
+
+        verify(gateway).refund(anyString(), any());
+        send(get("/api/orders/" + orderId), token, null).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+        assertThat(payments.findByOrder(orders.findById((long) orderId).orElseThrow())).isEmpty();
+    }
+
+    @Test
+    void chargedCardIsRefunded_whenGiftPointsAreSpentElsewhereDuringPayment() throws Exception {
+        String token = register();
+        int orderId = pendingOrder(token, book("250", 5, category()), false);
+        long userId = ((Number) JsonPath.read(send(get("/api/users/me"), token, null)
+                .andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+
+        doAnswer(call -> {
+            inSeparateTransaction(() -> {
+                User concurrent = users.findById(userId).orElseThrow();
+                concurrent.setGiftPoints(concurrent.getGiftPoints() + 1);
+                users.save(concurrent);
+            });
+            return call.callRealMethod();
+        }).when(gateway).charge(any(), any(), any());
+
+        send(post("/api/orders/" + orderId + "/payments"), token, cardPayment(VALID_CARD, "12/2099"))
+                .andExpect(status().isConflict());
+
+        verify(gateway).refund(anyString(), any());
+        send(get("/api/orders/" + orderId), token, null).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+    }
+
+    @Test
+    void twoUnpaidOrdersCannotSpendTheSameGiftPoints() throws Exception {
+        String token = register();
+        long userId = ((Number) JsonPath.read(send(get("/api/users/me"), token, null)
+                .andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+        User user = users.findById(userId).orElseThrow();
+        user.setGiftPoints(100);
+        users.save(user);
+
+        Book book = book("300", 5, category());
+        long addressId = createAddress(token);
+        send(post("/api/cart/items"), token, Map.of("bookId", book.getId(), "quantity", 1));
+        int first = createOrder(token, addressId, true);
+        int second = createOrder(token, addressId, true);
+
+        send(post("/api/orders/" + first + "/payments"), token, cardPayment(VALID_CARD, "12/2099"))
+                .andExpect(status().isOk());
+        send(post("/api/orders/" + second + "/payments"), token, cardPayment(VALID_CARD, "12/2099"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Gift points balance has changed; please create the order again"));
+
+        verify(gateway, times(1)).charge(any(), any(), any());
+        send(get("/api/orders/" + second), token, null).andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+    }
+
+    @Test
     void declinedCardReturns402_andOrderStaysPending() throws Exception {
         String token = register();
         Book book = book("250", 5, category());
@@ -268,6 +352,24 @@ class StoreApiIntegrationTest {
     }
 
     @Test
+    void brandsListAndFilterBooksByPublisher_andAuthorsAreListed() throws Exception {
+        String brand = "Brand " + SEQ.incrementAndGet();
+        Book branded = book("120", 5, category());
+        branded.setPublisher(brand);
+        books.save(branded);
+        book("130", 5, category());
+
+        mvc.perform(get("/api/brands")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@=='" + brand + "')]").exists());
+        mvc.perform(get("/api/books").param("brand", brand.toLowerCase()))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(branded.getId()));
+        mvc.perform(get("/api/books").param("brand", "x".repeat(101))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/authors")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id==" + branded.getAuthor().getId() + ")]").exists());
+    }
+
+    @Test
     void duplicateReviewIsRejected() throws Exception {
         Book book = book("250", 5, category());
         String token = register();
@@ -278,6 +380,25 @@ class StoreApiIntegrationTest {
     }
 
     // ---------- helpers ----------
+
+    /** MockMvc runs on the test thread inside the payment transaction; another thread gives an independent commit. */
+    private static void inSeparateTransaction(Runnable work) {
+        CompletableFuture.runAsync(work).join();
+    }
+
+    private int createOrder(String token, long addressId, boolean redeemPoints) throws Exception {
+        String json = send(post("/api/orders"), token, Map.of("addressId", addressId, "redeemGiftPoints", redeemPoints))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(json, "$.id");
+    }
+
+    /** Puts one copy in the cart and creates an unpaid order; returns the order id. */
+    private int pendingOrder(String token, Book book, boolean redeemPoints) throws Exception {
+        long addressId = createAddress(token);
+        send(post("/api/cart/items"), token, Map.of("bookId", book.getId(), "quantity", 1))
+                .andExpect(status().isCreated());
+        return createOrder(token, addressId, redeemPoints);
+    }
 
     private ResultActions register(Map<String, String> body) throws Exception {
         return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)

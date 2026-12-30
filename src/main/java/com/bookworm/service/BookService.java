@@ -54,10 +54,21 @@ public class BookService {
         return categoryRepository.findAllByOrderByNameAsc().stream().map(CategoryResponse::from).toList();
     }
 
-    public PageResponse<BookSummary> search(String category, String q, String language, Book.Format format,
-                                            BigDecimal minPrice, BigDecimal maxPrice, String sort,
-                                            int page, int size) {
+    public List<String> brands() {
+        return bookRepository.findBrands();
+    }
+
+    public List<AuthorResponse> authors() {
+        return authorRepository.findAll(Sort.by("name")).stream().map(AuthorResponse::from).toList();
+    }
+
+    public PageResponse<BookSummary> search(String category, String q, String language, String brand,
+                                            Book.Format format, BigDecimal minPrice, BigDecimal maxPrice,
+                                            String sort, int page, int size) {
         validateSearch(q, minPrice, maxPrice, sort);
+        if (brand != null && brand.length() > 100) {
+            throw new BadRequestException("brand must be at most 100 characters");
+        }
         Specification<Book> spec = (root, query, cb) -> {
             query.distinct(true);
             List<Predicate> predicates = new ArrayList<>();
@@ -73,6 +84,9 @@ public class BookService {
             }
             if (language != null && !language.isBlank()) {
                 predicates.add(cb.equal(cb.lower(root.get("language")), language.trim().toLowerCase()));
+            }
+            if (brand != null && !brand.isBlank()) {
+                predicates.add(cb.equal(cb.lower(root.get("publisher")), brand.trim().toLowerCase()));
             }
             if (format != null) {
                 predicates.add(cb.equal(root.get("format"), format));

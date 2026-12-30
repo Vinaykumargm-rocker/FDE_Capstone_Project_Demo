@@ -169,6 +169,7 @@ export default function Cart() {
 
         <div className="panel">
           <h2>Delivery address</h2>
+          {addresses.length > 0 && <p className="muted small">Use Saved Address</p>}
           {addresses.map((a) => (
             <label key={a.id} className="radio">
               <input type="radio" name="address" checked={addressId === String(a.id)} onChange={() => setAddressId(String(a.id))} />

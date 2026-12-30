@@ -13,7 +13,7 @@ UI: `http://localhost:5173`.
 | 1:40 | Cart: coupon `SAVE100`, new address, Pay Now. Pay with `4000 0000 0000 0002` | "Payment goes through a gateway interface. The mock gateway declines this card, the API returns 402 and the order stays pending, with no stock change." |
 | 2:00 | Pay with `4111 1111 1111 1111` | "Success: stock reduced, gift points earned, cart cleared, all in one transaction." |
 | 2:15 | Orders: Cancel | "Within 48 hours I can cancel; the gateway refund id is stored, stock and points are restored. After 48 hours the API returns 409." |
-| 2:30 | Terminal: `mvn verify` (16 tests) and the CI workflow | "Tests run on every push in GitHub Actions; JaCoCo reports coverage." |
+| 2:30 | Terminal: `mvn verify` (20 tests) and the CI workflow | "Tests run on every push in GitHub Actions; JaCoCo reports coverage." |
 | 2:45 | `AI_USAGE.md` bugs section | "Bob caught real problems by running the app: a 401 on the OpenAPI YAML, a CSS grid overflow, and a stalled installer. Each was found by running it, not by reading code." |
 
 Checklist before recording: PostgreSQL running, `mvn spring-boot:run`, `npm run dev`, browser zoom 100%.

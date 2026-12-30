@@ -23,6 +23,10 @@ public class PurchaseOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Optimistic lock: stops one order from being paid twice by concurrent requests. */
+    @Version
+    private Long version;
+
     @ManyToOne(optional = false)
     private User user;
 

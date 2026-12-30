@@ -2,8 +2,9 @@
 
 ## ER diagram
 
-Schema source of truth: [`V1__init.sql`](../src/main/resources/db/migration/V1__init.sql) (Flyway). Hibernate only
-validates it (`ddl-auto=validate`).
+Schema source of truth: the Flyway scripts in [`db/migration`](../src/main/resources/db/migration) (`V1__init.sql`, then
+`V2__optimistic_locking.sql`, which adds `version` columns to `users` and `orders`). A released migration is never edited;
+changes go in a new `V<n>` file. Hibernate only validates the schema (`ddl-auto=validate`).
 
 ```mermaid
 erDiagram
@@ -48,9 +49,9 @@ erDiagram
 `COUPON` is looked up by code when an order is priced and the code is copied onto `ORDERS.coupon_code`, so there is no
 foreign key. `ORDER_ITEM` keeps a title and unit-price snapshot so history survives catalogue edits.
 
-## Architecture slide to code
+## Architecture slide (slide 4) to code
 
-| Slide 3 area | Code |
+| Slide 4 area | Code |
 |---|---|
 | Member | `AuthController`, `AuthService`, `JwtService`, `User`, `Address*` |
 | Catalog | `BookController`, `BookService`, `Book`, `Author`, `Category`, `Review` |
@@ -82,4 +83,24 @@ foreign key. `ORDER_ITEM` keeps a title and unit-price snapshot so history survi
 | My Orders, Buy It Again | `/orders` | `GET /api/orders`, `POST /api/orders/{id}/buy-again` |
 | Cancel within 48 h, refund | `/orders` | `POST /api/orders/{id}/cancel` (409 after 48 h) |
 
-Not built because the slides do not specify them: "My Writers" navigation item, admin book/author management.
+Extra endpoints added from the slides: `GET /api/brands` and the `brand` filter (slide 3 "Browse the brands"; a brand is
+the book's publisher), and `GET /api/authors` for the "My Writers" page.
+
+## Slide 4 coverage and limitations
+
+| Area | Slide 4 item | Status |
+|---|---|---|
+| Member | Guest / registered users, login | Built (guests browse; cart and orders need login) |
+| Member | Logout | Client-side only: the token is discarded, no server-side revocation |
+| Member | Role and entitlement | **Not built** (no roles; every user is a customer) |
+| Store | Create stores, catalogs, store policies | **Not built** (no admin APIs; catalogue is seeded) |
+| Catalog | Browse by category and brand | Built |
+| Catalog | Recommendations from order history | Built |
+| Catalog | Browse by entitlement | **Not built** (needs roles) |
+| Catalog | Up-sell and cross-sell products | **Not built** ("Related Reads" is the nearest feature) |
+| Order | Create order, checkout, confirm, cancel, history | Built |
+| Order | Gift points, coupons | Built |
+| Order | Modify order, return order | **Not built yet** - specified in `docs/openapi.yaml`, awaiting review |
+| Payment | Gateway processing, refund, confirmation, gift and wallet | Built (mock gateway; refund on cancel and on failure after charge) |
+| Shipping | Approximate delivery time | Built (flat delivery charge; no rate calculation) |
+| Shipping | Shipment status, return shipment | **Not built yet** - specified in `docs/openapi.yaml`, awaiting review |

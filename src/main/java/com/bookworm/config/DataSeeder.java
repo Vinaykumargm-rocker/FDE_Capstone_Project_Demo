@@ -37,6 +37,9 @@ public class DataSeeder implements CommandLineRunner {
             "Memoir", "Travel", "Cooking", "Children's", "Young Adult", "Comics & Graphic Novels", "Poetry",
             "Drama", "Science", "Philosophy", "Religion", "Language Learning", "Non-fiction");
 
+    /** Publishers double as "brands" in the catalogue; each author is assigned one. */
+    private static final String[] PUBLISHERS = {"Lantern Press", "Harbor & Co.", "Saffron Books", "Northwind Publishing"};
+
     private final CategoryRepository categoryRepository;
     private final AuthorRepository authorRepository;
     private final BookRepository bookRepository;
@@ -107,7 +110,8 @@ public class DataSeeder implements CommandLineRunner {
         Set<Category> cats = java.util.Arrays.stream(categoryNames).map(categories::get).collect(Collectors.toSet());
         bookRepository.save(Book.builder()
                 .title(title).description(description).format(format).language(language)
-                .price(new BigDecimal(price)).publisher("ABC Publishers").author(author)
+                .price(new BigDecimal(price)).publisher(PUBLISHERS[(int) (author.getId() % PUBLISHERS.length)])
+                .author(author)
                 .deliveryDays(deliveryDays).copiesSold(copiesSold).stock(stock).rating(4.0)
                 .launchedOn(LocalDate.now().minusDays(copiesSold % 90))
                 .categories(cats).build());

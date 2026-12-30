@@ -11,6 +11,7 @@ export default function Navbar() {
       <nav>
         <NavLink to="/orders">My Orders</NavLink>
         <NavLink to="/wishlist">My Wishlist</NavLink>
+        <NavLink to="/writers">My Writers</NavLink>
       </nav>
       <div className="nav-right">
         <Link to="/cart" className="cart-link" aria-label="Cart">

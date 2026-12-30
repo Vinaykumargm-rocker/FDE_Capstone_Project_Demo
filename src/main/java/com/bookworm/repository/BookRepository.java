@@ -19,6 +19,10 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
                            @Param("categoryIds") Collection<Long> categoryIds,
                            Pageable pageable);
 
+    /** Distinct publishers; the slides call these "brands". */
+    @Query("select distinct b.publisher from Book b where b.publisher is not null order by b.publisher")
+    List<String> findBrands();
+
     /** Books in the given categories that the user has not bought yet, best rated first. */
     @Query("select distinct b from Book b join b.categories c "
             + "where c.id in :categoryIds and b.id not in :excludeIds order by b.rating desc")

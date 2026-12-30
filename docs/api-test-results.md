@@ -42,4 +42,4 @@ Database check after a run (psql): the order row is `CANCELLED` with `paid_at` a
 
 ## Re-run after hardening (Flyway + mock gateway)
 
-Fresh PostgreSQL 18 database: Flyway applied V1, Hibernate validation passed, and the live end-to-end script (register, browse, cart, coupon, order, payment, recommendations, buy-again, cancel/refund, repeat-cancel 409) passed. Automated: `mvn verify` -> 16 tests, 0 failures (5 unit, 11 integration), about 70% instruction coverage.
+Fresh PostgreSQL 18 database: Flyway applied V1, Hibernate validation passed, and the live end-to-end script (register, browse, cart, coupon, order, payment, recommendations, buy-again, cancel/refund, repeat-cancel 409) passed. Automated: `mvn verify` -> 20 tests, 0 failures (5 unit, 15 integration), about 70% instruction coverage.

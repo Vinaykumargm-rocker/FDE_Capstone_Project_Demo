@@ -9,6 +9,7 @@ import Payment from './pages/Payment.jsx';
 import Confirmation from './pages/Confirmation.jsx';
 import Orders from './pages/Orders.jsx';
 import Wishlist from './pages/Wishlist.jsx';
+import Writers from './pages/Writers.jsx';
 import { useStore } from './store.jsx';
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/confirmation/:orderId" element={<RequireAuth><Confirmation /></RequireAuth>} />
           <Route path="/orders" element={<RequireAuth><Orders /></RequireAuth>} />
           <Route path="/wishlist" element={<RequireAuth><Wishlist /></RequireAuth>} />
+          <Route path="/writers" element={<Writers />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

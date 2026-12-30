@@ -18,6 +18,10 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Optimistic lock: stops two concurrent payments from spending the same gift points. */
+    @Version
+    private Long version;
+
     @Column(nullable = false)
     private String name;
 
