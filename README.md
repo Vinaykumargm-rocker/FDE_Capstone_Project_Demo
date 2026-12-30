@@ -200,6 +200,25 @@ mvn verify        # runs the tests and writes the JaCoCo report to target/site/j
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `mvn verify` and the front-end build on
 every push and pull request.
 
+## Working with IBM Bob
+
+The repository carries its own Bob setup, so a fresh clone behaves the same way for anyone (open the folder in Bob and
+trust the workspace, otherwise Bob ignores project settings, modes, skills and rules):
+
+| Path | Purpose |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | Project guide Bob loads for every task: spec-first workflow, commands, code map, rules that must hold. |
+| `.bob/rules/00-safety.md` | Hard rules for every mode: no secrets, no pushing unasked, never edit an applied migration. |
+| `.bob/settings.json` + `.bob/hooks/guard.mjs` | A `PreToolUse` hook (needs Node) that blocks reading/writing `.env` and `local.properties`, editing an existing Flyway migration, force pushes, credentials in a git remote and printing `.env`. |
+| `.bob/custom_modes.yaml` | Mode **API Designer (spec first)**: reads everything, edits only YAML/Markdown files under `docs/`, runs the spec check. |
+| `.bob/skills/` | `spec-first-change`, `verify-bookworm`, `run-bookworm-demo` (auto-selected by their descriptions) and `publish-to-github` (only when typed as `/publish-to-github`). |
+| `.bob/agents/` | Read-only personas: `code-reviewer`, `api-contract-reviewer`, `test-case-designer`. |
+| `.bob/mcp.json` | Project MCP servers. Empty on purpose: nothing in this project needs one, and a server with a token must live in your global `~/.bob/settings/mcp.json`, never in the repo. |
+| `.bobignore` | Keeps `.env`, `local.properties`, keys and build output away from Bob's file tools. |
+| [`scripts/`](scripts/README.md) | The commands the skills call: `verify.ps1`, `run-local.ps1`, `check-spec.py`, `prepush-check.ps1`, `push-to-github.ps1`. |
+
+These files were added **after** the application was built (the build used Bob's default modes and tools); they are not
+evidence of how the code was written. See `AI_USAGE.md` section 14.
 ## Project structure
 
 ```

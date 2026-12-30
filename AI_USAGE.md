@@ -186,3 +186,18 @@ the code and the tests. Decisions Bob made **without asking** (please review the
 - **Found only by the live check on PostgreSQL:** a customer calling /api/admin/** got 401 instead of 403 (MockMvc did not show
   it). Tomcat's error dispatch to /error was itself secured, so the 403 turned into 401. /error is now permitted.
 - **ICA agent:** still not run. `docs/ICA_TESTGEN.md` is only an input pack (spec path, setup, a prompt) for the owner.
+
+## 14. Bob project setup (added at the end)
+The application was built with Bob's default modes and tools, **without** a project setup. Once everything worked, Bob
+was asked to add the setup so the project can be demonstrated and reused: `AGENTS.md`, `.bob/rules`, `.bob/settings.json`
+with a guard hook, `.bob/custom_modes.yaml`, `.bob/skills`, `.bob/agents`, `.bob/mcp.json`, `.bobignore` and `scripts/`
+(`scripts/README.md` lists them). File formats and locations were checked against the Bob documentation.
+- **Tested:** the guard hook was fed sample tool calls and blocked/allowed the right ones; `scripts/check-spec.py` and
+  `scripts/prepush-check.ps1` were run on this repository.
+- **Not tested:** that the Bob IDE picks up each skill, persona and mode (that needs a trusted workspace and a new
+  task); `scripts/run-local.ps1` and `scripts/verify.ps1` were written from the commands already used by hand.
+- **MCP:** no MCP server is configured. Bob looked for one worth having: the PostgreSQL server from the MCP project is
+  archived and unmaintained, and a GitHub server needs a token that must not be committed.
+- **The push:** the repository link and token are in the git-ignored `.env`. `scripts/push-to-github.ps1` sends the token
+  as a one-off HTTP header, so it is never written to `.git/config`, the remote URL or the console. Before pushing,
+  `scripts/prepush-check.ps1` checks `.gitignore` coverage, tracked files and token-like strings in all history.

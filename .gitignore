@@ -1,7 +1,31 @@
+# Build output
 target/
+*.class
+hs_err_pid*
+
+# Dependencies and front-end build
+node_modules/
+frontend/dist/
+
+# Secrets and local configuration (never commit)
+.env
+.env.*
+!.env.example
+local.properties
+local.properties.*
+*.verify-bak
+*.pem
+*.key
+*.jks
+*.p12
+*.pfx
+
+# Logs
+*.log
+
+# IDE and OS files
 .idea/
 .vscode/
 *.iml
-*.log
-.env
-local.properties
+.DS_Store
+Thumbs.db

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(read_file|write_file|apply_diff|insert_content|search_and_replace|execute_command)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .bob/hooks/guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
