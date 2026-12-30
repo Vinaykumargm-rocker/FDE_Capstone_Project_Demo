@@ -15,6 +15,10 @@
                      {
                          "key":  "orderId",
                          "value":  ""
+                     },
+                     {
+                         "key":  "returnId",
+                         "value":  ""
                      }
                  ],
     "info":  {
@@ -1140,6 +1144,202 @@
                                                                                "orders",
                                                                                "{{orderId}}",
                                                                                "cancel"
+                                                                           ]
+                                                              },
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "type":  "string",
+                                                                                      "value":  "{{token}}"
+                                                                                  }
+                                                                              ],
+                                                                   "type":  "bearer"
+                                                               }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "7 Shipping and returns (enable the mock carrier to deliver)",
+                     "item":  [
+                                  {
+                                      "name":  "Modify order (only while PENDING_PAYMENT)",
+                                      "request":  {
+                                                      "body":  {
+                                                                   "raw":  "{\"addressId\":{{addressId}},\"items\":[{\"bookId\":1,\"quantity\":2}],\"couponCode\":null,\"redeemGiftPoints\":false}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "method":  "PUT",
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/orders/{{orderId}}",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "orders",
+                                                                               "{{orderId}}"
+                                                                           ]
+                                                              },
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "type":  "string",
+                                                                                      "value":  "{{token}}"
+                                                                                  }
+                                                                              ],
+                                                                   "type":  "bearer"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Shipments of the order",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/orders/{{orderId}}/shipments",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "orders",
+                                                                               "{{orderId}}",
+                                                                               "shipments"
+                                                                           ]
+                                                              },
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "type":  "string",
+                                                                                      "value":  "{{token}}"
+                                                                                  }
+                                                                              ],
+                                                                   "type":  "bearer"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "request":  {
+                                                      "body":  {
+                                                                   "raw":  "{\"reason\":\"CHANGED_MIND\",\"comment\":\"Changed my mind\",\"items\":[{\"bookId\":1,\"quantity\":1}]}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "method":  "POST",
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/orders/{{orderId}}/returns",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "orders",
+                                                                               "{{orderId}}",
+                                                                               "returns"
+                                                                           ]
+                                                              },
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "type":  "string",
+                                                                                      "value":  "{{token}}"
+                                                                                  }
+                                                                              ],
+                                                                   "type":  "bearer"
+                                                               }
+                                                  },
+                                      "name":  "Request a return (after delivery)",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.collectionVariables.set(\u0027returnId\u0027, pm.response.json().id);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "Returns and their status",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/orders/{{orderId}}/returns",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "orders",
+                                                                               "{{orderId}}",
+                                                                               "returns"
+                                                                           ]
+                                                              },
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "type":  "string",
+                                                                                      "value":  "{{token}}"
+                                                                                  }
+                                                                              ],
+                                                                   "type":  "bearer"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Retry a failed refund",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/orders/{{orderId}}/returns/{{returnId}}/retry-refund",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "orders",
+                                                                               "{{orderId}}",
+                                                                               "returns",
+                                                                               "{{returnId}}",
+                                                                               "retry-refund"
                                                                            ]
                                                               },
                                                       "header":  [

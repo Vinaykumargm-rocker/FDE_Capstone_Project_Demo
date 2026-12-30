@@ -5,6 +5,7 @@ import com.bookworm.dto.OrderDtos.CreateOrderRequest;
 import com.bookworm.dto.OrderDtos.OrderResponse;
 import com.bookworm.dto.OrderDtos.PaymentRequest;
 import com.bookworm.dto.OrderDtos.PaymentResponse;
+import com.bookworm.dto.ShippingDtos.ModifyOrderRequest;
 import com.bookworm.entity.User;
 import com.bookworm.service.OrderService;
 import com.bookworm.service.PaymentService;
@@ -16,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -46,6 +48,12 @@ public class OrderController {
     @GetMapping("/{id}")
     public OrderResponse get(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return orderService.get(user, id);
+    }
+
+    @PutMapping("/{id}")
+    public OrderResponse modifyOrder(@AuthenticationPrincipal User user, @PathVariable Long id,
+                                @Valid @RequestBody ModifyOrderRequest request) {
+        return orderService.modify(user, id, request);
     }
 
     @PostMapping("/{id}/payments")

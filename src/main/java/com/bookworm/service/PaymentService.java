@@ -1,6 +1,5 @@
 package com.bookworm.service;
 
-import com.bookworm.dto.OrderDtos.OrderResponse;
 import com.bookworm.dto.OrderDtos.PaymentRequest;
 import com.bookworm.dto.OrderDtos.PaymentResponse;
 import com.bookworm.entity.Book;
@@ -48,6 +47,8 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final CartItemRepository cartItemRepository;
     private final UserRepository userRepository;
+    private final ShipmentService shipmentService;
+    private final OrderAssembler assembler;
 
     public PaymentResponse pay(User user, Long orderId, PaymentRequest request) {
         PurchaseOrder order = orderService.findOwned(user, orderId);
@@ -113,12 +114,13 @@ public class PaymentService {
                 .maskedInstrument(instrument.masked())
                 .createdAt(now)
                 .build());
+        shipmentService.createForward(order);
         // Flush now so version conflicts surface inside pay(), where the charge can still be refunded.
         userRepository.flush();
 
         return new PaymentResponse("Your purchase of the following reads is successful",
                 payment.getReference(), payment.getMethod(), payment.getStatus(), payment.getAmount(),
-                OrderResponse.from(order));
+                assembler.toResponse(order));
     }
 
     private void compensate(PurchaseOrder order, String reference) {

@@ -96,14 +96,14 @@ Slide 4 (architecture) lists more than the wireframes show. Not built yet:
   Logout is client-side only (the JWT is discarded; there is no server-side revocation).
 - **Store:** creating stores, catalogs and store policies, and any admin API for managing books or authors.
 - **Catalog:** browsing by entitlement and up-sell / cross-sell products. (Brands are covered by the publisher field.)
-- **Order:** modify order and return order. (Create, checkout, confirm, cancel, history, gift points and coupons exist.)
-- **Shipping:** shipment status and return shipment. (Delivery estimate exists; there is no shipping-rate calculation
-  beyond the flat delivery charge.)
+- **Shipping:** real carrier integration and shipping-rate calculation. (Delivery estimate exists; shipment and return
+  statuses are built, but only against a mock carrier - see section 12.)
 - Also: no login rate limiting; coupons are reusable; pending orders never expire and do not reserve stock; payments use
   a mock gateway; book covers are generated placeholders, not real images.
 
 I earlier said admin features were "not in the wireframes". That was true of the wireframes but wrong against slide 4,
-which lists them. Modify order, return order and shipments are specified in `docs/openapi.yaml` first and wait for review.
+which lists them. Modify order, return order and shipments were then specified in `docs/openapi.yaml` first, approved with
+changes, and built (section 12).
 
 ## 11. Review round (third session)
 An external review checklist was pasted into Bob. Bob checked each claim against the slides and the code before acting:
@@ -123,3 +123,40 @@ An external review checklist was pasted into Bob. Bob checked each claim against
   (`GET /api/authors`), breadcrumbs, author photo or initials avatar, "Use Saved Address", charcoal `#161616` background,
   Maven wrapper (`./mvnw`).
 - Not done by Bob: pushing, opening the PR, giving the manager access, recording the video.
+
+## 12. Modify order, returns and shipments (spec first)
+Slide 12 says to write the spec before the code. For this feature Bob did exactly that:
+1. **Spec first.** Bob hand-wrote the new operations and schemas in `docs/openapi.yaml` (`PUT /api/orders/{id}`,
+   shipments, returns, retry-refund) and stopped. I reviewed it and approved it with nine changes (below). Only then was
+   any Java written. A small script checks the spec for unresolved `$ref`s and duplicate operation ids.
+2. **My changes to the spec**, each one built and tested:
+   - refunds exclude the delivery charge; across partial returns the total never exceeds what was paid for the items and
+     the last return takes the rounding remainder;
+   - two simultaneous return requests must not return more copies than were bought (order row locked);
+   - a failed refund leaves the return `REFUND_FAILED` and retryable; stock and gift points are never applied twice;
+   - reversing earned gift points never makes the balance negative;
+   - modifying an order while its payment is in progress: the charge is refunded and the modify wins (order version bump);
+   - ebook-only orders have no shipment, mixed orders ship only the physical books, and the cancel rule is stated for both;
+   - the 7-day return window starts at the delivery timestamp, and return status (in transit, received) shows in GET returns;
+   - the README explains how a reviewer sets `JWT_SECRET` and enables the mock carrier; CI was checked.
+3. **Implementation** (Flyway `V3__shipments_and_returns.sql`, V1/V2 untouched): `Shipment`, `OrderReturn`, `ReturnItem`,
+   `ShipmentService`, `ReturnService`, `CarrierService`, `shipping/MockCarrier`, `OrderAssembler`, `ShippingController`.
+   Customers can only read shipments; there is no endpoint that sets a shipment status. The mock carrier is **off by
+   default** (`app.shipping.mock-carrier.enabled=false`).
+4. **Tests** (`ShippingAndReturnsIntegrationTest`, 15 tests). The two race tests run the competing request on another
+   thread: a modify during `gateway.charge(...)` (payment gets 409, the charge is refunded, the order keeps the modified
+   lines) and two simultaneous returns of every copy (exactly one 201 and one 400). Bob also pulled the shared helpers of
+   the old test class into `ApiTestSupport` so both classes share one Spring context.
+5. **Checked against the spec afterwards.** `docs/openapi.generated.yaml` is the export from the running app. Bob compared
+   paths, methods, operation ids and schema properties with the hand-written spec: they match, except that the app does
+   not document the 400/404/409 responses (they are only in the hand-written spec) and `quantity` is not marked required
+   in the export (a missing quantity is rejected anyway by `@Min(1)`).
+6. **Live check on PostgreSQL** with the mock carrier on (3-second tick): V3 applied cleanly, an order was modified, paid,
+   delivered by the carrier, one copy returned and refunded; an ebook return and an over-quantity return were refused.
+
+Honest notes:
+- The mock carrier is a stand-in. A real carrier would call `CarrierService.advance(...)`; no webhook or carrier API exists.
+- Returns are auto-approved because there are no roles. A RECEIVED return is normally seen as REFUNDED because the refund
+  is attempted straight after receipt; `RECEIVED` is visible only while a refund has not been attempted yet (the return
+  shipment shows `RETURN_RECEIVED` either way). `REFUND_FAILED` is the visible retryable state.
+- The slide 11 "ICA" test-generator agent was not run; the tests were written by Bob in the IDE.

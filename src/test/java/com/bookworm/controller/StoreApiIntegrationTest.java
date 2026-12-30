@@ -50,24 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** End-to-end tests of the customer journey against an in-memory H2 database. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-class StoreApiIntegrationTest {
+class StoreApiIntegrationTest extends ApiTestSupport {
 
-    private static final AtomicInteger SEQ = new AtomicInteger();
-    private static final String VALID_CARD = "4111 1111 1111 1111";
-
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper mapper;
-    @Autowired BookRepository books;
-    @Autowired AuthorRepository authors;
-    @Autowired CategoryRepository categories;
-    @Autowired CouponRepository coupons;
-    @Autowired OrderRepository orders;
-    @Autowired PaymentRepository payments;
-    @Autowired UserRepository users;
-    @SpyBean PaymentGateway gateway;
 
     @BeforeEach
     void ensureCoupon() {
@@ -377,87 +361,5 @@ class StoreApiIntegrationTest {
                 .andExpect(status().isCreated());
         send(post("/api/books/" + book.getId() + "/reviews"), token, Map.of("rating", 5, "text", "Again"))
                 .andExpect(status().isConflict());
-    }
-
-    // ---------- helpers ----------
-
-    /** MockMvc runs on the test thread inside the payment transaction; another thread gives an independent commit. */
-    private static void inSeparateTransaction(Runnable work) {
-        CompletableFuture.runAsync(work).join();
-    }
-
-    private int createOrder(String token, long addressId, boolean redeemPoints) throws Exception {
-        String json = send(post("/api/orders"), token, Map.of("addressId", addressId, "redeemGiftPoints", redeemPoints))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return JsonPath.read(json, "$.id");
-    }
-
-    /** Puts one copy in the cart and creates an unpaid order; returns the order id. */
-    private int pendingOrder(String token, Book book, boolean redeemPoints) throws Exception {
-        long addressId = createAddress(token);
-        send(post("/api/cart/items"), token, Map.of("bookId", book.getId(), "quantity", 1))
-                .andExpect(status().isCreated());
-        return createOrder(token, addressId, redeemPoints);
-    }
-
-    private ResultActions register(Map<String, String> body) throws Exception {
-        return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(body)));
-    }
-
-    private Category category() {
-        return categories.save(Category.builder().name("Cat-" + SEQ.incrementAndGet()).build());
-    }
-
-    private Book book(String price, int stock, Category category) {
-        Author author = authors.save(Author.builder().name("Author " + SEQ.incrementAndGet()).build());
-        return books.save(Book.builder().title("Book " + SEQ.incrementAndGet()).format(Book.Format.PAPERBACK)
-                .language("English").price(new BigDecimal(price)).stock(stock).author(author)
-                .categories(new HashSet<>(Set.of(category))).build());
-    }
-
-    private String register() throws Exception {
-        String email = "user" + SEQ.incrementAndGet() + "@example.com";
-        String json = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(
-                                Map.of("name", "Test User", "email", email, "password", "password123"))))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return JsonPath.read(json, "$.token");
-    }
-
-    private long createAddress(String token) throws Exception {
-        Map<String, String> address = Map.of("firstName", "Asha", "lastName", "Rao", "addressLine", "12 MG Road",
-                "email", "asha@example.com", "city", "Bengaluru", "pinCode", "560001", "phone", "9876543210",
-                "state", "Karnataka");
-        String json = send(post("/api/addresses"), token, address).andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    /** Adds the book to the cart, creates an order and pays it; returns the order id. */
-    private int buy(String token, Book book, int quantity) throws Exception {
-        long addressId = createAddress(token);
-        send(post("/api/cart/items"), token, Map.of("bookId", book.getId(), "quantity", quantity))
-                .andExpect(status().isCreated());
-        String order = send(post("/api/orders"), token, Map.of("addressId", addressId))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        int orderId = JsonPath.read(order, "$.id");
-        send(post("/api/orders/" + orderId + "/payments"), token, cardPayment(VALID_CARD, "12/2099"))
-                .andExpect(status().isOk());
-        return orderId;
-    }
-
-    private Map<String, String> cardPayment(String card, String expiry) {
-        return Map.of("method", "CREDIT_CARD", "cardNumber", card, "nameOnCard", "Asha Rao", "cvv", "123",
-                "expiry", expiry);
-    }
-
-    private ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
-                               String token, Object body) throws Exception {
-        request.header("Authorization", "Bearer " + token);
-        if (body != null) {
-            request.contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body));
-        }
-        return mvc.perform(request);
     }
 }

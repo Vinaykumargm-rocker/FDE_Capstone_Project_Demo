@@ -24,6 +24,9 @@ More documentation: [data model + wireframe traceability](docs/DESIGN.md) ·
 | Delivery address | `GET/POST/PUT/DELETE /api/addresses` |
 | Place order, pay (credit/debit card, UPI, wallet), confirmation | `POST /api/orders`, `POST /api/orders/{id}/payments` |
 | Order history, Buy It Again, cancel within 48 hours | `GET /api/orders`, `POST /api/orders/{id}/buy-again`, `POST /api/orders/{id}/cancel` |
+| Modify an unpaid order (address, lines, coupon, gift points) | `PUT /api/orders/{id}` |
+| Shipment tracking | `GET /api/orders/{id}/shipments` |
+| Return items, track the return, retry a failed refund | `POST/GET /api/orders/{id}/returns`, `POST /api/orders/{id}/returns/{returnId}/retry-refund` |
 
 Full contract: [docs/openapi.yaml](docs/openapi.yaml). When the app runs, Swagger UI is at
 `http://localhost:8080/swagger-ui.html`.
@@ -48,6 +51,24 @@ Full contract: [docs/openapi.yaml](docs/openapi.yaml). When the app runs, Swagge
 - An order is `PENDING_PAYMENT` until paid, then `CONFIRMED`. It can be cancelled within 48 hours of payment; the payment
   is marked `REFUNDED`, stock is restored and gift points are adjusted.
 - The cart is cleared (for the purchased books) only after a successful payment.
+- **Modify order:** only while `PENDING_PAYMENT`. The request replaces address, lines, coupon and gift-point choice and
+  the order is re-priced. Every modify bumps the order version, so a modify that races a payment either wins (the
+  payment is refunded through the gateway and answers 409) or loses (409); the order is never paid in its old shape.
+- **Shipments:** a paid order gets one `FORWARD` shipment for its **physical books only** (CREATED -> PACKED -> SHIPPED ->
+  OUT_FOR_DELIVERY -> DELIVERED). An ebook-only order has no shipment. Customers can only read shipments; only the
+  carrier integration moves them.
+- **Cancel:** within 48 hours of payment. Once the forward shipment is SHIPPED the whole order (ebooks too) can no
+  longer be cancelled; ebook-only orders are only bound by the 48-hour rule.
+- **Returns:** physical books of a DELIVERED order, within `app.returns.window-days` (default 7) **of the delivery
+  timestamp**; ebooks cannot be returned. Partial and repeated returns are allowed, concurrent requests are serialised
+  (row lock) so more copies than were bought can never be returned. Returns are auto-approved (there are no roles).
+  Status is visible in `GET /api/orders/{id}/returns`: REQUESTED -> PICKED_UP -> IN_TRANSIT -> RECEIVED -> REFUNDED.
+  - The refund covers the items only: the **delivery charge is never refunded**, and across partial returns the total
+    refunded never exceeds what was paid for those items (the last return takes the rounding remainder).
+  - On receipt - exactly once - copies go back into stock (not for reason `DAMAGED`) and gift points are settled
+    (redeemed points restored, earned points reversed, balance never below 0).
+  - The gateway refund is a separate step. If it fails the return is `REFUND_FAILED`; retry it with
+    `.../retry-refund` (or the mock carrier retries it). A retry never restocks or touches points again.
 
 ## Run locally
 
@@ -65,11 +86,36 @@ Prerequisites: JDK 21, Maven 3.9+, PostgreSQL 14+ (Community Edition).
 3. Open `http://localhost:8080/swagger-ui.html` or call the API with Insomnia/curl.
 
 Configuration (environment variables, see `src/main/resources/application.properties`):
-`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `SERVER_PORT`.
+`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `SERVER_PORT`, `APP_SHIPPING_MOCK_CARRIER_ENABLED`.
 
-**`JWT_SECRET` has no default and the app will not start without it.** Use 32+ random characters, either as an
-environment variable (`$env:JWT_SECRET="..."` in PowerShell, `export JWT_SECRET=...` elsewhere) or, for local runs only,
-as a line `app.jwt.secret=...` in a git-ignored `local.properties` file next to `pom.xml`.
+### Reviewer setup: JWT secret and mock carrier
+
+**`JWT_SECRET` has no default and the app will not start without it** (the tests and CI do not need it: the `test`
+profile has its own). Pick 32+ random characters and set it in one of two ways:
+
+```
+# PowerShell                                  # bash
+$env:JWT_SECRET = "<32+ random characters>"   export JWT_SECRET="<32+ random characters>"
+```
+
+or, for local runs only, put one line `app.jwt.secret=<32+ random characters>` in a git-ignored `local.properties` file
+next to `pom.xml` (the app imports it automatically). Changing the secret invalidates old tokens: log in again.
+
+**Shipments only move when a carrier says so.** The bundled mock carrier is **off by default**, so a new order's shipment
+stays `CREATED` (and a return stays `REQUESTED`) - which also means returns cannot be tried out until something delivers
+the parcel. To try the whole flow end to end, switch the mock carrier on; every tick moves each open shipment one step
+(a fresh order is DELIVERED after four ticks, a return is RECEIVED after three) and retries failed refunds:
+
+```
+# PowerShell                                                     # bash
+$env:APP_SHIPPING_MOCK_CARRIER_ENABLED = "true"                  export APP_SHIPPING_MOCK_CARRIER_ENABLED=true
+$env:APP_SHIPPING_MOCK_CARRIER_TICK_MS = "5000"   # optional      export APP_SHIPPING_MOCK_CARRIER_TICK_MS=5000
+./mvnw spring-boot:run
+```
+
+(equivalently `app.shipping.mock-carrier.enabled=true` and `app.shipping.mock-carrier.tick-ms=5000` in
+`local.properties`). The default tick is 30 seconds. There is deliberately no endpoint for customers to change a shipment
+status. The return window is `app.returns.window-days` (default 7).
 
 ## Quick API walkthrough
 
@@ -122,6 +168,10 @@ mvn verify        # runs the tests and writes the JaCoCo report to target/site/j
 - `StoreApiIntegrationTest` - MockMvc tests of the full journey (register, cart, order, payment, declined payment,
   cancel/refund, 48-hour rule, search, recommendations, Buy It Again, wishlist, reviews, validation and auth errors)
   against in-memory H2 (Flyway is disabled in the `test` profile; Hibernate builds the schema there).
+- `ShippingAndReturnsIntegrationTest` - modify order (including a modify racing a payment), shipments (ebook-only and
+  mixed orders), cancel rules, return rules and window, refund maths (delivery excluded, partial returns, rounding),
+  gift points never below 0, failed-refund retry (no double restock/points), two simultaneous return requests, and
+  the mock carrier being off by default.
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `mvn verify` and the front-end build on
 every push and pull request.
@@ -137,14 +187,18 @@ src/main/java/com/bookworm
   exception/   domain exceptions + RFC 7807 error handler
   repository/  Spring Data repositories
   security/    JWT service, filter, security configuration
-  service/     business logic (pricing, cart, orders, payments, catalogue)
+  service/     business logic (pricing, cart, orders, payments, shipments, returns, catalogue)
+  shipping/    mock carrier (scheduled, off by default)
 ```
 
 ## Design notes / known limitations
 
-- Schema changes go through Flyway (`src/main/resources/db/migration`); add a new `V2__...sql` file for each change.
+- Schema changes go through Flyway (`src/main/resources/db/migration`); add a new `V4__...sql` file for each change
+  (V1-V3 are applied and never edited).
   Hibernate runs with `ddl-auto=validate` and will refuse to start if entities and schema drift apart.
 - Payment uses a mock gateway; a real provider means adding another `PaymentGateway` implementation and setting
   `app.payment.gateway`.
 - `Book` has an optimistic-lock `@Version`, so two concurrent last-copy purchases cannot both succeed (the loser gets 409).
-- Not implemented: roles/entitlements, store and catalog admin, modify/return order, shipments, login rate limiting, single-use coupons, expiry of unpaid orders (see `docs/DESIGN.md`).
+- Carrier integration is a mock: statuses come from `CarrierService` (driven by the optional mock carrier), not from a
+  real carrier API or webhook. Returns are auto-approved because there are no roles.
+- Not implemented: roles/entitlements, store and catalog admin, login rate limiting, single-use coupons, expiry of unpaid orders (see `docs/DESIGN.md`).

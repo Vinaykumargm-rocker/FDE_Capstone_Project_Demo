@@ -3,6 +3,7 @@ package com.bookworm.exception;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -50,6 +51,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail concurrentUpdate(ObjectOptimisticLockingFailureException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The stock changed while processing your request. Please try again.");
+    }
+
+    /** A row lock (e.g. concurrent returns on one order) could not be obtained in time: the caller can retry. */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ProblemDetail lockTimeout(PessimisticLockingFailureException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "The order is being updated by another request. Please try again.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

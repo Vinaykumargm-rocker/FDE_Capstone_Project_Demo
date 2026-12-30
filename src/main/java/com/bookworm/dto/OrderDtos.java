@@ -4,6 +4,7 @@ import com.bookworm.dto.CartDtos.PriceBreakdown;
 import com.bookworm.entity.OrderItem;
 import com.bookworm.entity.Payment;
 import com.bookworm.entity.PurchaseOrder;
+import com.bookworm.entity.Shipment;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -35,23 +36,14 @@ public final class OrderDtos {
         }
     }
 
+    /**
+     * Built by {@code OrderAssembler}, which adds the shipment-dependent fields: {@code shipmentStatus} (FORWARD
+     * shipment, null for ebook-only orders) and {@code returnableUntil} (delivery time + return window).
+     */
     public record OrderResponse(Long id, PurchaseOrder.Status status, Instant createdAt, Instant paidAt,
                                 String shippingAddress, List<OrderItemResponse> items, PriceBreakdown pricing,
-                                int pointsEarned, boolean cancellable, Instant cancellableUntil) {
-        public static OrderResponse from(PurchaseOrder o) {
-            Instant until = o.getPaidAt() == null ? null : o.getPaidAt().plus(CANCELLATION_WINDOW);
-            boolean cancellable = switch (o.getStatus()) {
-                case PENDING_PAYMENT -> true;
-                case CONFIRMED -> until != null && Instant.now().isBefore(until);
-                case CANCELLED -> false;
-            };
-            PriceBreakdown pricing = new PriceBreakdown(o.getSubtotal(), o.getTax(), o.getDeliveryCharge(),
-                    o.getCouponCode(), o.getCouponDiscount(), o.getPointsRedeemed(), o.getPointsDiscount(),
-                    o.getTotal());
-            return new OrderResponse(o.getId(), o.getStatus(), o.getCreatedAt(), o.getPaidAt(),
-                    o.getShippingAddress(), o.getItems().stream().map(OrderItemResponse::from).toList(),
-                    pricing, o.getPointsEarned(), cancellable, until);
-        }
+                                int pointsEarned, boolean cancellable, Instant cancellableUntil,
+                                boolean modifiable, Shipment.Status shipmentStatus, Instant returnableUntil) {
     }
 
     /** Card fields are only used for validation and are never stored; UPI/wallet fields apply to their methods. */

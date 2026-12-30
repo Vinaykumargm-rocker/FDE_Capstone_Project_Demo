@@ -3,8 +3,9 @@
 ## ER diagram
 
 Schema source of truth: the Flyway scripts in [`db/migration`](../src/main/resources/db/migration) (`V1__init.sql`, then
-`V2__optimistic_locking.sql`, which adds `version` columns to `users` and `orders`). A released migration is never edited;
-changes go in a new `V<n>` file. Hibernate only validates the schema (`ddl-auto=validate`).
+`V2__optimistic_locking.sql`, which adds `version` columns to `users` and `orders`, then `V3__shipments_and_returns.sql`
+with the `shipment`, `order_return` and `return_item` tables). A released migration is never edited; changes go in a
+new `V<n>` file. Hibernate only validates the schema (`ddl-auto=validate`).
 
 ```mermaid
 erDiagram
@@ -21,6 +22,11 @@ erDiagram
     BOOK ||--o{ ORDER_ITEM : sold_as
     ORDERS ||--|{ ORDER_ITEM : contains
     ORDERS ||--o| PAYMENT : paid_by
+    ORDERS ||--o{ SHIPMENT : ships_in
+    ORDERS ||--o{ ORDER_RETURN : returned_by
+    ORDER_RETURN ||--|{ RETURN_ITEM : lists
+    ORDER_RETURN ||--o| SHIPMENT : "sent back in"
+    BOOK ||--o{ RETURN_ITEM : returned_as
 
     USERS { bigint id PK
             string email UK
@@ -40,6 +46,20 @@ erDiagram
               string status "SUCCESS, REFUNDED"
               string payment_reference
               string refund_reference }
+    SHIPMENT { bigint id PK
+               string type "FORWARD, RETURN"
+               string status "CREATED..DELIVERED, CANCELLED, RETURN_REQUESTED..RETURN_RECEIVED"
+               bigint return_id FK "RETURN shipments only"
+               timestamp delivered_at "return window starts here" }
+    ORDER_RETURN { bigint id PK
+                   string status "REQUESTED..RECEIVED, REFUND_FAILED, REFUNDED"
+                   string reason
+                   numeric refund_amount "fixed at creation, excludes delivery"
+                   int points_restored
+                   int points_reversed
+                   int refund_attempts }
+    RETURN_ITEM { bigint id PK
+                  int quantity }
     COUPON { bigint id PK
              string code UK
              numeric discount_amount
@@ -56,9 +76,9 @@ foreign key. `ORDER_ITEM` keeps a title and unit-price snapshot so history survi
 | Member | `AuthController`, `AuthService`, `JwtService`, `User`, `Address*` |
 | Catalog | `BookController`, `BookService`, `Book`, `Author`, `Category`, `Review` |
 | Store (cart, wishlist) | `CartController`, `CartService`, `WishlistController`, `PricingService` |
-| Order | `OrderController`, `OrderService`, `PurchaseOrder`, `OrderItem` |
+| Order | `OrderController`, `OrderService` (create, modify, cancel), `PurchaseOrder`, `OrderItem` |
 | Payment (gateway, refund, confirmation) | `PaymentService`, `payment/PaymentGateway` (+ `MockPaymentGateway`) |
-| Shipping | `estimatedDelivery` (`Book.deliveryDays`) on every book and order line |
+| Shipping | `estimatedDelivery` (`Book.deliveryDays`) on every book and order line; `ShippingController`, `ShipmentService`, `ReturnService`, `CarrierService`, `shipping/MockCarrier`, `Shipment`, `OrderReturn` |
 
 ## Wireframe to API traceability
 
@@ -100,7 +120,8 @@ the book's publisher), and `GET /api/authors` for the "My Writers" page.
 | Catalog | Up-sell and cross-sell products | **Not built** ("Related Reads" is the nearest feature) |
 | Order | Create order, checkout, confirm, cancel, history | Built |
 | Order | Gift points, coupons | Built |
-| Order | Modify order, return order | **Not built yet** - specified in `docs/openapi.yaml`, awaiting review |
+| Order | Modify order | Built (`PUT /api/orders/{id}`, only while `PENDING_PAYMENT`; full replace and re-price) |
+| Order | Return order | Built (delivered physical books, 7 days from delivery, partial returns, auto-approved because there are no roles) |
 | Payment | Gateway processing, refund, confirmation, gift and wallet | Built (mock gateway; refund on cancel and on failure after charge) |
 | Shipping | Approximate delivery time | Built (flat delivery charge; no rate calculation) |
-| Shipping | Shipment status, return shipment | **Not built yet** - specified in `docs/openapi.yaml`, awaiting review |
+| Shipping | Shipment status, return shipment | Built against a **mock carrier** (off by default; no real carrier integration, webhooks or rate calculation). Customers can only read statuses |

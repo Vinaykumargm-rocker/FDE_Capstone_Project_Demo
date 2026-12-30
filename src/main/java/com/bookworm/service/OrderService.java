@@ -4,6 +4,8 @@ import com.bookworm.dto.CartDtos.CartResponse;
 import com.bookworm.dto.CartDtos.PriceBreakdown;
 import com.bookworm.dto.OrderDtos.CreateOrderRequest;
 import com.bookworm.dto.OrderDtos.OrderResponse;
+import com.bookworm.dto.ShippingDtos.ModifyOrderRequest;
+import com.bookworm.dto.ShippingDtos.OrderLineRequest;
 import com.bookworm.entity.Address;
 import com.bookworm.entity.Book;
 import com.bookworm.entity.CartItem;
@@ -17,6 +19,7 @@ import com.bookworm.exception.NotFoundException;
 import com.bookworm.payment.GatewayResult;
 import com.bookworm.payment.PaymentGateway;
 import com.bookworm.repository.AddressRepository;
+import com.bookworm.repository.BookRepository;
 import com.bookworm.repository.CartItemRepository;
 import com.bookworm.repository.OrderRepository;
 import com.bookworm.repository.PaymentRepository;
@@ -29,7 +32,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static com.bookworm.dto.OrderDtos.CANCELLATION_WINDOW;
 
@@ -49,6 +55,9 @@ public class OrderService {
     private final PaymentGateway paymentGateway;
     private final PricingService pricingService;
     private final CartService cartService;
+    private final BookRepository bookRepository;
+    private final ShipmentService shipmentService;
+    private final OrderAssembler assembler;
 
     /** Creates an order from the current cart. The cart is cleared only after payment succeeds. */
     public OrderResponse create(User user, CreateOrderRequest request) {
@@ -94,17 +103,17 @@ public class OrderService {
                     .estimatedDelivery(LocalDate.now().plusDays(book.getDeliveryDays()))
                     .build());
         }
-        return OrderResponse.from(orderRepository.save(order));
+        return assembler.toResponse(orderRepository.save(order));
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> history(User user) {
-        return orderRepository.findByUserOrderByCreatedAtDesc(user).stream().map(OrderResponse::from).toList();
+        return orderRepository.findByUserOrderByCreatedAtDesc(user).stream().map(assembler::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public OrderResponse get(User user, Long id) {
-        return OrderResponse.from(findOwned(user, id));
+        return assembler.toResponse(findOwned(user, id));
     }
 
     /**
@@ -120,12 +129,69 @@ public class OrderService {
                 if (Instant.now().isAfter(order.getPaidAt().plus(CANCELLATION_WINDOW))) {
                     throw new ConflictException("Orders can be cancelled only within 48 hours of purchase");
                 }
+                shipmentService.cancelForward(order);
                 refund(order);
             }
         }
         order.setStatus(PurchaseOrder.Status.CANCELLED);
         order.setCancelledAt(Instant.now());
-        return OrderResponse.from(order);
+        return assembler.toResponse(order);
+    }
+
+    /**
+     * Replaces address, lines, coupon and gift-point choice of an order that is still awaiting payment and re-prices
+     * it. The order version is bumped, so a payment that is already running for the same order cannot commit on top
+     * of the change: it fails (and its charge is refunded) while the order keeps the modified content.
+     */
+    public OrderResponse modify(User user, Long id, ModifyOrderRequest request) {
+        PurchaseOrder order = orderRepository.findForModification(id, user)
+                .orElseThrow(() -> new NotFoundException("Order not found: " + id));
+        if (order.getStatus() != PurchaseOrder.Status.PENDING_PAYMENT) {
+            throw new ConflictException("Only orders awaiting payment can be modified");
+        }
+        Address address = addressRepository.findByIdAndUser(request.addressId(), user)
+                .orElseThrow(() -> new NotFoundException("Address not found: " + request.addressId()));
+
+        Set<Long> seen = new HashSet<>();
+        List<OrderItem> lines = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        for (OrderLineRequest requested : request.items()) {
+            if (!seen.add(requested.bookId())) {
+                throw new BadRequestException("Book " + requested.bookId() + " is listed more than once");
+            }
+            Book book = bookRepository.findById(requested.bookId())
+                    .orElseThrow(() -> new NotFoundException("Book not found: " + requested.bookId()));
+            if (requested.quantity() > book.getStock()) {
+                throw new ConflictException("Insufficient stock for '" + book.getTitle() + "'");
+            }
+            subtotal = subtotal.add(book.getPrice().multiply(BigDecimal.valueOf(requested.quantity())));
+            lines.add(OrderItem.builder()
+                    .order(order)
+                    .book(book)
+                    .title(book.getTitle())
+                    .unitPrice(book.getPrice())
+                    .quantity(requested.quantity())
+                    .estimatedDelivery(LocalDate.now().plusDays(book.getDeliveryDays()))
+                    .build());
+        }
+
+        User current = userRepository.findById(user.getId()).orElseThrow();
+        PriceBreakdown price = pricingService.calculate(subtotal, request.couponCode(), request.redeemGiftPoints(),
+                current.getGiftPoints());
+
+        order.setShippingAddress(address.asText());
+        order.setSubtotal(price.subtotal());
+        order.setTax(price.tax());
+        order.setDeliveryCharge(price.deliveryCharge());
+        order.setCouponCode(price.couponCode());
+        order.setCouponDiscount(price.couponDiscount());
+        order.setPointsRedeemed(price.pointsRedeemed());
+        order.setPointsDiscount(price.pointsDiscount());
+        order.setPointsEarned(price.total().divide(POINT_UNIT, 0, RoundingMode.DOWN).intValue());
+        order.setTotal(price.total());
+        order.getItems().clear();
+        order.getItems().addAll(lines);
+        return assembler.toResponse(order);
     }
 
     /** "Buy In Again": puts the items of a previous order back in the cart (limited by stock). */

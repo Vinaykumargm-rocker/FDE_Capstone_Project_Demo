@@ -2,7 +2,10 @@ openapi: 3.0.1
 info:
   title: Book Worm API
   description: "E-bookstore backend: catalogue, cart, orders, payments, wishlist and\
-    \ reviews."
+    \ reviews.\n\nOperations marked APPROVED (modify order, shipments, returns, refund\
+    \ retry) were specified here first, approved with changes, and are implemented\
+    \ against this text. This file is hand-maintained; do not overwrite it with a\
+    \ re-export from the running app (docs/openapi.generated.yaml is the export)."
   version: 1.0.0
 servers:
 - url: http://localhost:8080
@@ -194,6 +197,13 @@ paths:
       tags:
       - Orders & Payment
       operationId: cancel
+      description: |
+        Cancels the WHOLE order within 48 hours of payment and refunds the full amount paid through the gateway.
+        - Ebook-only order (no physical shipment exists): cancellable for 48 hours after payment; nothing else is checked.
+        - Mixed or physical order: additionally, the FORWARD shipment (which carries only the physical books) must still
+          be CREATED or PACKED. Once it is SHIPPED or later the call answers 409 for the whole order, ebooks included;
+          use a return after delivery for the physical books (ebooks are not returnable).
+        - Cancelling also cancels the FORWARD shipment (status CANCELLED).
       parameters:
       - name: id
         in: path
@@ -208,6 +218,8 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/OrderResponse"
+        "409":
+          description: Older than 48 hours, already cancelled, not paid, or the physical shipment has already shipped
   /api/orders/{id}/buy-again:
     post:
       tags:
@@ -402,6 +414,199 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/OrderResponse"
+    put:
+      tags:
+      - Orders & Payment
+      summary: "APPROVED - Modify an unpaid order"
+      description: |
+        Rules:
+        - Only the owner can modify, and only while the order is `PENDING_PAYMENT`. A paid order cannot be edited; the
+          customer cancels it (within the cancel rules) or returns items after delivery.
+        - Replaces address, lines, coupon and gift-point choice, then re-prices with the normal pricing rules.
+        - Stock is checked now but not reserved (same as order creation). Coupon and gift-point rules are unchanged.
+        - The cart is not touched.
+        - **Modify racing a payment.** Every modify bumps the order version. If a payment is in progress for the same order,
+          either the modify or the payment is rejected with 409. If the card was already charged when the payment loses,
+          the charge is refunded through the gateway before the 409 is returned, and the order stays `PENDING_PAYMENT`
+          with the modified content.
+      operationId: modifyOrder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModifyOrderRequest"
+      responses:
+        "200":
+          description: Updated order with new pricing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Validation error (empty items, bad quantity, invalid coupon, points above balance)
+        "404":
+          description: Order, address or book not found (also returned for another customer's order)
+        "409":
+          description: Order is not PENDING_PAYMENT, a book is out of stock, or a concurrent payment/modify won
+  /api/orders/{id}/shipments:
+    get:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - Track shipments of an order"
+      description: |
+        Read-only: there is no endpoint that lets a customer set a shipment status. There are no roles yet, so statuses
+        are advanced only by the carrier integration. The bundled mock carrier is **disabled by default**
+        (`app.shipping.mock-carrier.enabled=false`); while disabled a shipment stays in `CREATED`.
+        - The FORWARD shipment is created when the order becomes CONFIRMED and carries **only the physical books**.
+        - An order made only of ebooks has **no shipment** (empty list); ebooks need no physical delivery.
+        - RETURN shipments are added when a return is requested.
+      operationId: shipments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Shipments, oldest first (empty while the order is PENDING_PAYMENT)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShipmentResponse"
+        "404":
+          description: Order not found (also for another customer's order)
+  /api/orders/{id}/returns:
+    get:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - List returns of an order"
+      description: |
+        Every return with its current status, including while the parcel is in transit and once received, plus the
+        embedded RETURN shipment and, when applicable, the refund state (`REFUND_FAILED` is the retryable state).
+      operationId: returns
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Returns for the order, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReturnResponse"
+        "404":
+          description: Order not found (also for another customer's order)
+    post:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - Request a return"
+      description: |
+        Rules:
+        - Order must be CONFIRMED and its FORWARD shipment DELIVERED. Ebook-only orders have no shipment, so nothing in
+          them can be returned.
+        - **Return window: 7 days from the delivery timestamp** (`deliveredAt` set by the carrier when the FORWARD shipment
+          became DELIVERED - not the order or payment time). Configurable with `app.returns.window-days`. Outside the
+          window the API answers 409.
+        - EBOOK lines cannot be returned (400). In a mixed order only the physical books can be returned.
+        - Per book, requested quantity must not exceed purchased quantity minus quantities in all earlier returns
+          (partial and repeated returns are allowed inside the window).
+        - **Concurrency:** requests for the same order are serialised (the order row is locked), so two simultaneous
+          requests can never return more copies than were bought; the second one sees the first and gets 400 if nothing
+          is left to return.
+        - No roles exist, so a valid request is approved automatically and a RETURN shipment is created
+          (`RETURN_REQUESTED`). There is no human approval step.
+        - **Refund amount (fixed when the return is created).** The delivery charge is never refunded. Let
+          `pool = (amount paid - delivery charge) x (physical subtotal / order subtotal)` rounded half-up to 2 decimals.
+          A return refunds `pool x (returned lines subtotal / physical subtotal)` rounded half-up. The return that brings
+          the cumulative returned copies to everything purchasable takes the remainder (`pool - sum of earlier refunds`),
+          so the total refunded over all returns never exceeds `pool` and equals it once everything is returned.
+        - Gift points use the same split: redeemed points restored = floor(share), earned points reversed = floor(share),
+          the last return taking the remainders. Applying them can never push the balance below zero (it is clamped at 0).
+        - The carrier moves the RETURN shipment RETURN_REQUESTED -> RETURN_PICKED_UP -> RETURN_IN_TRANSIT ->
+          RETURN_RECEIVED. On receipt, once only: copies go back into stock (except reason DAMAGED) and points are
+          adjusted. Then the gateway refund is attempted separately; if it fails the return becomes `REFUND_FAILED`
+          and can be retried without touching stock or points again.
+        - Cancel and return are exclusive: a shipped order cannot be cancelled (see cancel).
+      operationId: requestReturn
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnRequest"
+      responses:
+        "201":
+          description: Return created together with its return shipment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnResponse"
+        "400":
+          description: Validation error, EBOOK line, or quantity above what can still be returned
+        "404":
+          description: Order or book line not found (also for another customer's order)
+        "409":
+          description: Order not delivered yet, or the 7-day return window has passed
+  /api/orders/{id}/returns/{returnId}/retry-refund:
+    post:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - Retry a failed return refund"
+      description: |
+        Only for a return in `REFUND_FAILED` (or `RECEIVED` if the first attempt never ran). Repeats the gateway refund
+        only. It never restocks books or changes gift points again. Two concurrent retries cannot both refund: the return
+        row is locked and the status is re-checked. It only triggers a retry; the customer cannot set any status.
+        The mock carrier also retries `REFUND_FAILED` returns on each tick when it is enabled.
+      operationId: retryReturnRefund
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: returnId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Return after the attempt (REFUNDED, or still REFUND_FAILED if the gateway declined again)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnResponse"
+        "404":
+          description: Order or return not found (also for another customer's order)
+        "409":
+          description: Return is not waiting for a refund (already REFUNDED or still in transit)
   /api/categories:
     get:
       tags:
@@ -871,6 +1076,18 @@ components:
         cancellableUntil:
           type: string
           format: date-time
+        modifiable:
+          type: boolean
+          description: True only while status is PENDING_PAYMENT.
+        shipmentStatus:
+          type: string
+          nullable: true
+          description: Status of the FORWARD shipment; null until CONFIRMED and always null for ebook-only orders.
+        returnableUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: deliveredAt + return window; null until the FORWARD shipment is DELIVERED.
     PaymentRequest:
       required:
       - method
@@ -1080,6 +1297,198 @@ components:
           type: boolean
         author:
           $ref: "#/components/schemas/AuthorResponse"
+    # ---------------------------------------------------------------------------------------------
+    # APPROVED (spec-first): modify order, returns, shipments. See info.description.
+    # ---------------------------------------------------------------------------------------------
+    OrderLineRequest:
+      required:
+      - bookId
+      - quantity
+      type: object
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        quantity:
+          maximum: 10
+          minimum: 1
+          type: integer
+          format: int32
+    ModifyOrderRequest:
+      description: |
+        Full replacement of the mutable parts of a PENDING_PAYMENT order. Everything is re-priced by the same
+        pricing rules used at order creation. `couponCode` null or blank removes the coupon.
+      required:
+      - addressId
+      - items
+      type: object
+      properties:
+        addressId:
+          type: integer
+          format: int64
+        items:
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLineRequest"
+        couponCode:
+          maxLength: 50
+          type: string
+          nullable: true
+        redeemGiftPoints:
+          type: boolean
+    ReturnRequest:
+      required:
+      - items
+      - reason
+      type: object
+      properties:
+        items:
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLineRequest"
+        reason:
+          type: string
+          enum:
+          - DAMAGED
+          - WRONG_ITEM
+          - NOT_AS_DESCRIBED
+          - CHANGED_MIND
+        comment:
+          maxLength: 200
+          type: string
+    ReturnItemResponse:
+      type: object
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+    ShipmentResponse:
+      description: Read-only. Status changes come only from the carrier integration, never from a client call.
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderId:
+          type: integer
+          format: int64
+        type:
+          type: string
+          enum:
+          - FORWARD
+          - RETURN
+        status:
+          type: string
+          description: |
+            FORWARD: CREATED -> PACKED -> SHIPPED -> OUT_FOR_DELIVERY -> DELIVERED (or CANCELLED).
+            RETURN: RETURN_REQUESTED -> RETURN_PICKED_UP -> RETURN_IN_TRANSIT -> RETURN_RECEIVED.
+          enum:
+          - CREATED
+          - PACKED
+          - SHIPPED
+          - OUT_FOR_DELIVERY
+          - DELIVERED
+          - CANCELLED
+          - RETURN_REQUESTED
+          - RETURN_PICKED_UP
+          - RETURN_IN_TRANSIT
+          - RETURN_RECEIVED
+        items:
+          type: array
+          description: Lines in this parcel. FORWARD carries only physical books; RETURN carries the returned copies.
+          items:
+            $ref: "#/components/schemas/ReturnItemResponse"
+        carrier:
+          type: string
+          example: MOCK
+        trackingNumber:
+          type: string
+        returnId:
+          type: integer
+          format: int64
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deliveredAt:
+          type: string
+          format: date-time
+          nullable: true
+    ReturnResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          description: |
+            REQUESTED -> PICKED_UP -> IN_TRANSIT -> RECEIVED -> REFUNDED. After receipt (stock and points are applied
+            exactly once) the refund is attempted; if the gateway declines or fails the return is REFUND_FAILED, which is
+            the retryable state (see retry-refund) and moves to REFUNDED on success.
+          enum:
+          - REQUESTED
+          - PICKED_UP
+          - IN_TRANSIT
+          - RECEIVED
+          - REFUND_FAILED
+          - REFUNDED
+        reason:
+          type: string
+          enum:
+          - DAMAGED
+          - WRONG_ITEM
+          - NOT_AS_DESCRIBED
+          - CHANGED_MIND
+        comment:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnItemResponse"
+        refundAmount:
+          type: number
+          description: Share of the amount paid that is refunded for these items; fixed when the return is created.
+        refundReference:
+          type: string
+          nullable: true
+        refundAttempts:
+          type: integer
+          format: int32
+        lastRefundError:
+          type: string
+          nullable: true
+          description: Gateway message of the most recent failed refund attempt; cleared on success.
+        pointsRestored:
+          type: integer
+          format: int32
+          description: Redeemed gift points given back for this return (applied on receipt).
+        pointsReversed:
+          type: integer
+          format: int32
+          description: Earned gift points taken back for this return (applied on receipt, balance never below 0).
+        createdAt:
+          type: string
+          format: date-time
+        refundedAt:
+          type: string
+          format: date-time
+          nullable: true
+        shipment:
+          $ref: "#/components/schemas/ShipmentResponse"
   securitySchemes:
     bearerAuth:
       type: http
