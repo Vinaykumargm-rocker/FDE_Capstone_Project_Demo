@@ -4,7 +4,8 @@
 
 Schema source of truth: the Flyway scripts in [`db/migration`](../src/main/resources/db/migration) (`V1__init.sql`, then
 `V2__optimistic_locking.sql`, which adds `version` columns to `users` and `orders`, then `V3__shipments_and_returns.sql`
-with the `shipment`, `order_return` and `return_item` tables). A released migration is never edited; changes go in a
+with the `shipment`, `order_return` and `return_item` tables, then `V4__roles_and_entitlements.sql` with
+`users.role` and `category.members_only`). A released migration is never edited; changes go in a
 new `V<n>` file. Hibernate only validates the schema (`ddl-auto=validate`).
 
 ```mermaid
@@ -31,7 +32,11 @@ erDiagram
     USERS { bigint id PK
             string email UK
             string password_hash
+            string role "CUSTOMER, ADMIN"
             int gift_points }
+    CATEGORY { bigint id PK
+               string name UK
+               boolean members_only "hidden from guests" }
     BOOK { bigint id PK
            string title
            numeric price
@@ -73,8 +78,9 @@ foreign key. `ORDER_ITEM` keeps a title and unit-price snapshot so history survi
 
 | Slide 4 area | Code |
 |---|---|
-| Member | `AuthController`, `AuthService`, `JwtService`, `User`, `Address*` |
-| Catalog | `BookController`, `BookService`, `Book`, `Author`, `Category`, `Review` |
+| Member | `AuthController`, `AuthService`, `JwtService`, `User` (+ `Role`), `Address*`, `AdminBootstrap` |
+| Store | `StoreController` (`GET /api/store`), `AdminController`, `AdminService` (`/api/admin/**`, ADMIN only) |
+| Catalog | `BookController`, `BookService`, `Book`, `Author`, `Category` (`membersOnly`), `Review` |
 | Store (cart, wishlist) | `CartController`, `CartService`, `WishlistController`, `PricingService` |
 | Order | `OrderController`, `OrderService` (create, modify, cancel), `PurchaseOrder`, `OrderItem` |
 | Payment (gateway, refund, confirmation) | `PaymentService`, `payment/PaymentGateway` (+ `MockPaymentGateway`) |
@@ -93,6 +99,8 @@ foreign key. `ORDER_ITEM` keeps a title and unit-price snapshot so history survi
 | About the writer | `/books/:id` | `GET /api/authors/{id}` |
 | Reviews (1-5 stars, max 100 chars) | `/books/:id` | `GET/POST /api/books/{id}/reviews` (one per user, 409 on repeat) |
 | Related Reads | `/books/:id` | `GET /api/books/{id}/related` |
+| Customers also bought (cross-sell), Upgrade your pick (up-sell) | `/books/:id` | `GET /api/books/{id}/cross-sell`, `GET /api/books/{id}/up-sell` |
+| Return / modify / track an order | `/orders` | `PUT /api/orders/{id}`, `GET /api/orders/{id}/shipments`, `GET/POST /api/orders/{id}/returns`, `POST .../retry-refund` |
 | Wishlist | `/wishlist` | `GET /api/wishlist`, `POST/DELETE /api/wishlist/{bookId}` |
 | Cart quantity stepper, remove | `/cart` | `POST /api/cart/items`, `PUT/DELETE /api/cart/items/{bookId}`, `DELETE /api/cart` |
 | Grand Total: price, tax, delivery, coupon, gift points | `/cart` | `GET /api/cart?couponCode&redeemGiftPoints` |
@@ -112,16 +120,20 @@ the book's publisher), and `GET /api/authors` for the "My Writers" page.
 |---|---|---|
 | Member | Guest / registered users, login | Built (guests browse; cart and orders need login) |
 | Member | Logout | Client-side only: the token is discarded, no server-side revocation |
-| Member | Role and entitlement | **Not built** (no roles; every user is a customer) |
-| Store | Create stores, catalogs, store policies | **Not built** (no admin APIs; catalogue is seeded) |
+| Member | Role | Built: `CUSTOMER` (default) and `ADMIN`. The first admin comes from `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD` at startup (no default credentials) |
+| Member | Entitlement | Built in its simplest form: guest (not logged in) versus member (logged in). Per-member or per-plan entitlements are not modelled |
+| Store | Create stores | **Not built, by design**: Book Worm is a single store, so there is no store entity or "create store" call |
+| Store | Catalogs | Built: `POST/PUT /api/admin/categories`, `POST /api/admin/authors`, `POST/PUT /api/admin/books` (ADMIN only). There is no admin web UI; use Swagger UI or the Postman collection |
+| Store | Store policies | Built as read-only: `GET /api/store` publishes tax, delivery, cancellation and return rules from the same constants the services use. They are not editable at run time |
 | Catalog | Browse by category and brand | Built |
 | Catalog | Recommendations from order history | Built |
-| Catalog | Browse by entitlement | **Not built** (needs roles) |
-| Catalog | Up-sell and cross-sell products | **Not built** ("Related Reads" is the nearest feature) |
+| Catalog | Browse by entitlement | Built: a `membersOnly` category (and a book that is only in members-only categories) is hidden from guests in categories, search, bestsellers, new launches and the book endpoints (404). Nothing is members-only in the seed data. A visible book still lists all its category names |
+| Catalog | Up-sell and cross-sell products | Built: `GET /api/books/{id}/cross-sell` (co-purchased, topped up with the same author) and `/up-sell` (same category, pricier, rated at least as well) |
 | Order | Create order, checkout, confirm, cancel, history | Built |
 | Order | Gift points, coupons | Built |
 | Order | Modify order | Built (`PUT /api/orders/{id}`, only while `PENDING_PAYMENT`; full replace and re-price) |
-| Order | Return order | Built (delivered physical books, 7 days from delivery, partial returns, auto-approved because there are no roles) |
+| Order | Return order | Built (delivered physical books, 7 days from delivery, partial returns, auto-approved: there is no approval step for admins) |
 | Payment | Gateway processing, refund, confirmation, gift and wallet | Built (mock gateway; refund on cancel and on failure after charge) |
-| Shipping | Approximate delivery time | Built (flat delivery charge; no rate calculation) |
+| Shipping | Approximate delivery time | Built |
+| Shipping | Rate calculation | **Not built**: a flat delivery charge (free from 500) is used; there is no carrier rate lookup |
 | Shipping | Shipment status, return shipment | Built against a **mock carrier** (off by default; no real carrier integration, webhooks or rate calculation). Customers can only read statuses |

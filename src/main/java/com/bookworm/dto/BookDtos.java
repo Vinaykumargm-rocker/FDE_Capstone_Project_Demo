@@ -4,9 +4,13 @@ import com.bookworm.entity.Author;
 import com.bookworm.entity.Book;
 import com.bookworm.entity.Category;
 import com.bookworm.entity.Review;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 
@@ -20,10 +24,42 @@ public final class BookDtos {
     private BookDtos() {
     }
 
-    public record CategoryResponse(Long id, String name) {
+    public record CategoryResponse(Long id, String name, boolean membersOnly) {
         public static CategoryResponse from(Category c) {
-            return new CategoryResponse(c.getId(), c.getName());
+            return new CategoryResponse(c.getId(), c.getName(), c.isMembersOnly());
         }
+    }
+
+    public record CategoryRequest(
+            @NotBlank(message = "name is required")
+            @Size(max = 100, message = "name must be at most 100 characters") String name,
+            boolean membersOnly) {
+    }
+
+    public record AuthorRequest(
+            @NotBlank(message = "name is required")
+            @Size(max = 100, message = "name must be at most 100 characters") String name,
+            @Size(max = 1000, message = "bio must be at most 1000 characters") String bio,
+            @Size(max = 255, message = "photoUrl must be at most 255 characters") String photoUrl) {
+    }
+
+    public record BookRequest(
+            @NotBlank(message = "title is required")
+            @Size(max = 255, message = "title must be at most 255 characters") String title,
+            @Size(max = 1000, message = "description must be at most 1000 characters") String description,
+            @NotNull(message = "format is required") Book.Format format,
+            @NotBlank(message = "language is required")
+            @Size(max = 50, message = "language must be at most 50 characters") String language,
+            @NotNull(message = "price is required")
+            @DecimalMin(value = "0.01", message = "price must be at least 0.01")
+            @DecimalMax(value = "100000", message = "price must be at most 100000") BigDecimal price,
+            @Size(max = 100, message = "publisher must be at most 100 characters") String publisher,
+            @Size(max = 255, message = "coverUrl must be at most 255 characters") String coverUrl,
+            @Min(value = 0, message = "stock cannot be negative") Integer stock,
+            @Min(value = 1, message = "deliveryDays must be 1 to 60")
+            @Max(value = 60, message = "deliveryDays must be 1 to 60") Integer deliveryDays,
+            @NotNull(message = "authorId is required") Long authorId,
+            @NotEmpty(message = "at least one category is required") List<Long> categoryIds) {
     }
 
     public record AuthorResponse(Long id, String name, String bio, String photoUrl) {

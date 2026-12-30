@@ -96,6 +96,56 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CartResponse"
+  /api/admin/categories/{id}:
+    put:
+      tags:
+      - Admin
+      operationId: updateCategory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+  /api/admin/books/{id}:
+    put:
+      tags:
+      - Admin
+      operationId: updateBook
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BookDetail"
   /api/addresses/{id}:
     put:
       tags:
@@ -439,6 +489,60 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/AuthResponse"
+  /api/admin/categories:
+    post:
+      tags:
+      - Admin
+      operationId: createCategory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+  /api/admin/books:
+    post:
+      tags:
+      - Admin
+      operationId: createBook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BookDetail"
+  /api/admin/authors:
+    post:
+      tags:
+      - Admin
+      operationId: createAuthor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthorResponse"
   /api/addresses:
     get:
       tags:
@@ -496,6 +600,18 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/UserResponse"
+  /api/store:
+    get:
+      tags:
+      - Store
+      operationId: getStore
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/StoreResponse"
   /api/orders/{id}/shipments:
     get:
       tags:
@@ -667,11 +783,53 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/BookDetail"
+  /api/books/{id}/up-sell:
+    get:
+      tags:
+      - Catalogue
+      operationId: upSell
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
   /api/books/{id}/related:
     get:
       tags:
       - Catalogue
       operationId: related
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+  /api/books/{id}/cross-sell:
+    get:
+      tags:
+      - Catalogue
+      operationId: crossSell
       parameters:
       - name: id
         in: path
@@ -952,6 +1110,112 @@ components:
           format: int32
         pricing:
           $ref: "#/components/schemas/PriceBreakdown"
+    CategoryRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 100
+          minLength: 0
+          type: string
+        membersOnly:
+          type: boolean
+    CategoryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        membersOnly:
+          type: boolean
+    BookRequest:
+      required:
+      - authorId
+      - categoryIds
+      - format
+      - language
+      - price
+      - title
+      type: object
+      properties:
+        title:
+          maxLength: 255
+          minLength: 0
+          type: string
+        description:
+          maxLength: 1000
+          minLength: 0
+          type: string
+        format:
+          type: string
+          enum:
+          - PAPERBACK
+          - HARDCOVER
+          - EBOOK
+        language:
+          maxLength: 50
+          minLength: 0
+          type: string
+        price:
+          maximum: 100000
+          exclusiveMaximum: false
+          minimum: 0.01
+          exclusiveMinimum: false
+          type: number
+        publisher:
+          maxLength: 100
+          minLength: 0
+          type: string
+        coverUrl:
+          maxLength: 255
+          minLength: 0
+          type: string
+        stock:
+          minimum: 0
+          type: integer
+          format: int32
+        deliveryDays:
+          maximum: 60
+          minimum: 1
+          type: integer
+          format: int32
+        authorId:
+          type: integer
+          format: int64
+        categoryIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+    AuthorResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+    BookDetail:
+      type: object
+      properties:
+        book:
+          $ref: "#/components/schemas/BookSummary"
+        publisher:
+          type: string
+        copiesSold:
+          type: integer
+          format: int32
+        inStock:
+          type: boolean
+        author:
+          $ref: "#/components/schemas/AuthorResponse"
     AddressRequest:
       required:
       - addressLine
@@ -1311,6 +1575,11 @@ components:
         giftPoints:
           type: integer
           format: int32
+        role:
+          type: string
+          enum:
+          - CUSTOMER
+          - ADMIN
     LoginRequest:
       required:
       - email
@@ -1325,14 +1594,47 @@ components:
           maxLength: 72
           minLength: 0
           type: string
-    CategoryResponse:
+    AuthorRequest:
+      required:
+      - name
       type: object
       properties:
-        id:
+        name:
+          maxLength: 100
+          minLength: 0
+          type: string
+        bio:
+          maxLength: 1000
+          minLength: 0
+          type: string
+        photoUrl:
+          maxLength: 255
+          minLength: 0
+          type: string
+    StorePolicies:
+      type: object
+      properties:
+        taxRatePercent:
+          type: number
+        deliveryCharge:
+          type: number
+        freeDeliveryThreshold:
+          type: number
+        cancellationWindowHours:
           type: integer
           format: int64
+        returnWindowDays:
+          type: integer
+          format: int64
+        ebooksReturnable:
+          type: boolean
+    StoreResponse:
+      type: object
+      properties:
         name:
           type: string
+        policies:
+          $ref: "#/components/schemas/StorePolicies"
     PageResponseBookSummary:
       type: object
       properties:
@@ -1352,32 +1654,6 @@ components:
         totalPages:
           type: integer
           format: int32
-    AuthorResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        name:
-          type: string
-        bio:
-          type: string
-        photoUrl:
-          type: string
-    BookDetail:
-      type: object
-      properties:
-        book:
-          $ref: "#/components/schemas/BookSummary"
-        publisher:
-          type: string
-        copiesSold:
-          type: integer
-          format: int32
-        inStock:
-          type: boolean
-        author:
-          $ref: "#/components/schemas/AuthorResponse"
   securitySchemes:
     bearerAuth:
       type: http

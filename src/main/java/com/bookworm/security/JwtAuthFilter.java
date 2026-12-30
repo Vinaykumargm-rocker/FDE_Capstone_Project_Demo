@@ -31,7 +31,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     .flatMap(userRepository::findByEmail)
                     .ifPresent(user -> {
                         var auth = new UsernamePasswordAuthenticationToken(
-                                user, null, AuthorityUtils.createAuthorityList("ROLE_USER"));
+                                user, null, AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().name()));
                         SecurityContextHolder.getContext().setAuthentication(auth);
                     });
         }

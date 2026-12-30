@@ -17,4 +17,7 @@ public class Category {
 
     @Column(nullable = false, unique = true)
     private String name;
+
+    /** Hidden from guests (not logged in) when true. */
+    private boolean membersOnly;
 }

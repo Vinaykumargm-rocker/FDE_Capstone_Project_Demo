@@ -12,6 +12,8 @@ export default function BookDetail() {
   const { user, addToCart, addToWishlist, notify } = useStore();
   const [detail, setDetail] = useState(null);
   const [related, setRelated] = useState([]);
+  const [crossSell, setCrossSell] = useState([]);
+  const [upSell, setUpSell] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [quantity, setQuantity] = useState(1);
   const [review, setReview] = useState({ rating: 5, text: '' });
@@ -141,6 +143,24 @@ export default function BookDetail() {
           <h2>Related Reads</h2>
           <div className="scroller">
             {related.map((b) => <BookCard key={b.id} book={b} />)}
+          </div>
+        </div>
+      )}
+
+      {crossSell.length > 0 && (
+        <div className="section">
+          <h2>Customers also bought</h2>
+          <div className="scroller">
+            {crossSell.map((b) => <BookCard key={b.id} book={b} />)}
+          </div>
+        </div>
+      )}
+
+      {upSell.length > 0 && (
+        <div className="section">
+          <h2>Upgrade your pick</h2>
+          <div className="scroller">
+            {upSell.map((b) => <BookCard key={b.id} book={b} />)}
           </div>
         </div>
       )}

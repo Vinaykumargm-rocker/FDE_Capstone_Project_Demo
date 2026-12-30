@@ -21,9 +21,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PricingService {
 
-    static final BigDecimal TAX_RATE = new BigDecimal("0.12");
-    static final BigDecimal FREE_DELIVERY_THRESHOLD = new BigDecimal("500");
-    static final BigDecimal DELIVERY_CHARGE = new BigDecimal("40");
+    public static final BigDecimal TAX_RATE = new BigDecimal("0.12");
+    public static final BigDecimal FREE_DELIVERY_THRESHOLD = new BigDecimal("500");
+    public static final BigDecimal DELIVERY_CHARGE = new BigDecimal("40");
 
     private final CouponRepository couponRepository;
 

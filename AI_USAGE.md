@@ -86,16 +86,17 @@ These were found by executing the app, not by reading code.
 
 ## 9. What I (the developer) did and decided
 - Chose scope: payment gateway as an abstraction with a mock (not a real gateway), Docker skipped (not in the slides and
-  not verifiable on my machine), admin features left out (not in the wireframes).
+  not verifiable on my machine). I first left admin features out because the wireframes do not show them; they were added later
+  (section 13).
 - Provided the PostgreSQL binaries, reviewed the generated code and the wireframe interpretation, set the charcoal (#161616) page background to match the wireframe.
 - Creating the GitHub repository, pull request and submission.
 
 ## 10. Known limitations (deliberately not built)
-Slide 4 (architecture) lists more than the wireframes show. Not built yet:
-- **Member:** roles and entitlements (every user is a customer), guest browsing is supported but there is no role model.
-  Logout is client-side only (the JWT is discarded; there is no server-side revocation).
-- **Store:** creating stores, catalogs and store policies, and any admin API for managing books or authors.
-- **Catalog:** browsing by entitlement and up-sell / cross-sell products. (Brands are covered by the publisher field.)
+Slide 4 (architecture) lists more than the wireframes show. What is still **not** built (section 13 built the rest):
+- **Member:** logout is client-side only (the JWT is discarded; there is no server-side revocation). Entitlement is only
+  guest versus logged-in; there are no per-member plans.
+- **Store:** no "create store" call, because Book Worm is one store. Store policies are published read-only
+  (`GET /api/store`) and cannot be edited at run time. There is no admin web UI (the admin API is used via Swagger/Postman).
 - **Shipping:** real carrier integration and shipping-rate calculation. (Delivery estimate exists; shipment and return
   statuses are built, but only against a mock carrier - see section 12.)
 - Also: no login rate limiting; coupons are reusable; pending orders never expire and do not reserve stock; payments use
@@ -103,7 +104,7 @@ Slide 4 (architecture) lists more than the wireframes show. Not built yet:
 
 I earlier said admin features were "not in the wireframes". That was true of the wireframes but wrong against slide 4,
 which lists them. Modify order, return order and shipments were then specified in `docs/openapi.yaml` first, approved with
-changes, and built (section 12).
+changes, and built (section 12); roles, the admin API, entitlement, cross-sell and up-sell followed (section 13).
 
 ## 11. Review round (third session)
 An external review checklist was pasted into Bob. Bob checked each claim against the slides and the code before acting:
@@ -156,7 +157,32 @@ Slide 12 says to write the spec before the code. For this feature Bob did exactl
 
 Honest notes:
 - The mock carrier is a stand-in. A real carrier would call `CarrierService.advance(...)`; no webhook or carrier API exists.
-- Returns are auto-approved because there are no roles. A RECEIVED return is normally seen as REFUNDED because the refund
+- Returns are auto-approved (there is no approval step). A RECEIVED return is normally seen as REFUNDED because the refund
   is attempted straight after receipt; `RECEIVED` is visible only while a refund has not been attempted yet (the return
   shipment shows `RETURN_RECEIVED` either way). `REFUND_FAILED` is the visible retryable state.
 - The slide 11 "ICA" test-generator agent was not run; the tests were written by Bob in the IDE.
+
+## 13. Roles, admin API, entitlement, cross-sell, up-sell (spec first again)
+Bob wrote the new operations into `docs/openapi.yaml` first (no "APPROVED" marker: I did not review this spec before it was built), validated the
+file with the same `$ref` / duplicate-operationId script, and only then wrote Flyway `V4__roles_and_entitlements.sql`,
+the code and the tests. Decisions Bob made **without asking** (please review them):
+- **Roles:** `CUSTOMER` (default) and `ADMIN`. `/api/admin/**` is ADMIN only (401 without a token, 403 for a customer).
+  There are no default credentials: an admin exists only if `APP_ADMIN_EMAIL` and `APP_ADMIN_PASSWORD` are set at startup
+  (the account is created, or an existing user with that email is promoted).
+- **Store:** a single store. Instead of "create store", `GET /api/store` publishes the real policy values (tax, delivery,
+  cancellation and return windows), read from the same constants and configuration the services use.
+- **Catalogue admin:** create/rename categories, create authors, create/edit books (409 on a duplicate category name or an
+  edit that races a purchase).
+- **Entitlement:** `Category.membersOnly` (false for all seeded data). Guests do not see members-only categories, nor books
+  that are only in such categories (404); any logged-in user does. A visible book still shows all its category names.
+- **Cross-sell:** books bought together in confirmed orders (most often first), topped up to 6 with the same author's books.
+  **Up-sell:** same category, pricier, rated at least as well; best rated, then cheapest; at most 6.
+- **UI:** `/orders` now shows the shipment status and tracking number, "Return items", the returns list with a
+  "Retry refund" button, and a "Modify order" form for unpaid orders; the product page has "Customers also bought" and
+  "Upgrade your pick". There is no admin screen.
+- **Tests:** `AdminAndCatalogueIntegrationTest` (9 tests: 401/403/201, the bootstrap, catalogue maintenance, members-only
+  hiding, cross-sell, up-sell, store). One real bug was found by running them: a Hibernate 6 assertion error in the
+  cross-sell query when a `join y.book b` followed an entity join; it was rewritten as an entity join.
+- **Found only by the live check on PostgreSQL:** a customer calling /api/admin/** got 401 instead of 403 (MockMvc did not show
+  it). Tomcat's error dispatch to /error was itself secured, so the 403 turned into 401. /error is now permitted.
+- **ICA agent:** still not run. `docs/ICA_TESTGEN.md` is only an input pack (spec path, setup, a prompt) for the owner.

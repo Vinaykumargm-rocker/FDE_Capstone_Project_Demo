@@ -4,7 +4,9 @@ info:
   description: "E-bookstore backend: catalogue, cart, orders, payments, wishlist and\
     \ reviews.\n\nOperations marked APPROVED (modify order, shipments, returns, refund\
     \ retry) were specified here first, approved with changes, and are implemented\
-    \ against this text. This file is hand-maintained; do not overwrite it with a\
+    \ against this text. The store, cross-sell, up-sell and admin operations were\
+    \ specified here first as well, then implemented; ADMIN endpoints need a token\
+    \ of a user with role ADMIN. This file is hand-maintained; do not overwrite it with a\
     \ re-export from the running app (docs/openapi.generated.yaml is the export)."
   version: 1.0.0
 servers:
@@ -853,6 +855,239 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/AuthorResponse"
+  /api/store:
+    get:
+      tags:
+      - Store
+      operationId: getStore
+      summary: "The store and its policies"
+      description: |
+        Book Worm is a single store, so there is no "create store" call. This read-only endpoint publishes the store
+        policies that the rest of the API enforces (tax, delivery, cancellation and return rules), taken from the same
+        constants and configuration the services use, so the numbers cannot drift.
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreResponse"
+  /api/books/{id}/cross-sell:
+    get:
+      tags:
+      - Catalogue
+      operationId: crossSell
+      summary: "Customers who bought this also bought"
+      description: |
+        Complementary books: first the books most often bought together with this one (same confirmed order), then, to
+        fill up to 6, other books by the same author. Never contains the book itself. Subject to entitlement (guests
+        do not see members-only books).
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Up to 6 books (possibly none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+        "404":
+          description: Book not found (also for a members-only book requested by a guest)
+  /api/books/{id}/up-sell:
+    get:
+      tags:
+      - Catalogue
+      operationId: upSell
+      summary: "Premium alternatives"
+      description: |
+        Up-sell: books of the same category that cost more than this one and are rated at least as well, best rated
+        first (then cheapest first), at most 6. Never contains the book itself. Subject to entitlement.
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Up to 6 books (possibly none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+        "404":
+          description: Book not found (also for a members-only book requested by a guest)
+  /api/admin/categories:
+    post:
+      tags:
+      - Admin
+      operationId: createCategory
+      summary: "Create a catalogue category"
+      description: "ADMIN role only. `membersOnly=true` hides the category (and books that are only in members-only categories) from guests."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "409":
+          description: A category with this name exists
+  /api/admin/categories/{id}:
+    put:
+      tags:
+      - Admin
+      operationId: updateCategory
+      summary: "Rename a category or change its entitlement"
+      description: ADMIN role only.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "404":
+          description: Category not found
+        "409":
+          description: A category with this name exists
+  /api/admin/authors:
+    post:
+      tags:
+      - Admin
+      operationId: createAuthor
+      summary: "Create an author"
+      description: ADMIN role only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthorResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+  /api/admin/books:
+    post:
+      tags:
+      - Admin
+      operationId: createBook
+      summary: "Add a book to the catalogue"
+      description: ADMIN role only. Rating and copies sold start at 0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookDetail"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "404":
+          description: Author or category not found
+  /api/admin/books/{id}:
+    put:
+      tags:
+      - Admin
+      operationId: updateBook
+      summary: "Edit a book (price, stock, categories, ...)"
+      description: |
+        ADMIN role only. Replaces all editable fields. Existing orders keep their title and price snapshot. Uses the
+        book's optimistic lock, so an edit that races a purchase of the same book answers 409.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookDetail"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "404":
+          description: Book, author or category not found
+        "409":
+          description: The book was changed by a purchase at the same time; retry
 components:
   schemas:
     QuantityRequest:
@@ -1220,6 +1455,11 @@ components:
     UserResponse:
       type: object
       properties:
+        role:
+          type: string
+          enum:
+          - CUSTOMER
+          - ADMIN
         id:
           type: integer
           format: int64
@@ -1247,6 +1487,8 @@ components:
     CategoryResponse:
       type: object
       properties:
+        membersOnly:
+          type: boolean
         id:
           type: integer
           format: int64
@@ -1489,6 +1731,113 @@ components:
           nullable: true
         shipment:
           $ref: "#/components/schemas/ShipmentResponse"
+    StorePolicies:
+      type: object
+      properties:
+        taxRatePercent:
+          type: number
+        deliveryCharge:
+          type: number
+        freeDeliveryThreshold:
+          type: number
+        cancellationWindowHours:
+          type: integer
+          format: int32
+        returnWindowDays:
+          type: integer
+          format: int32
+        ebooksReturnable:
+          type: boolean
+    StoreResponse:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Book Worm
+        policies:
+          $ref: "#/components/schemas/StorePolicies"
+    CategoryRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        membersOnly:
+          type: boolean
+          description: Hidden from guests when true (browse by entitlement).
+    AuthorRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        bio:
+          maxLength: 1000
+          type: string
+        photoUrl:
+          maxLength: 255
+          type: string
+    BookRequest:
+      required:
+      - authorId
+      - categoryIds
+      - format
+      - language
+      - price
+      - title
+      type: object
+      properties:
+        title:
+          maxLength: 255
+          minLength: 1
+          type: string
+        description:
+          maxLength: 1000
+          type: string
+        format:
+          type: string
+          enum:
+          - PAPERBACK
+          - HARDCOVER
+          - EBOOK
+        language:
+          maxLength: 50
+          minLength: 1
+          type: string
+        price:
+          minimum: 0.01
+          maximum: 100000
+          type: number
+        publisher:
+          maxLength: 100
+          type: string
+        coverUrl:
+          maxLength: 255
+          type: string
+        stock:
+          minimum: 0
+          type: integer
+          format: int32
+        deliveryDays:
+          minimum: 1
+          maximum: 60
+          type: integer
+          format: int32
+        authorId:
+          type: integer
+          format: int64
+        categoryIds:
+          minItems: 1
+          type: array
+          items:
+            type: integer
+            format: int64
   securitySchemes:
     bearerAuth:
       type: http

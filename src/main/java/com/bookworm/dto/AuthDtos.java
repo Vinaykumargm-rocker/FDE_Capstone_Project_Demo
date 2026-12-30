@@ -31,9 +31,10 @@ public final class AuthDtos {
             @Size(max = 72, message = "password must be at most 72 characters") String password) {
     }
 
-    public record UserResponse(Long id, String name, String email, int giftPoints) {
+    public record UserResponse(Long id, String name, String email, int giftPoints, User.Role role) {
         public static UserResponse from(User user) {
-            return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getGiftPoints());
+            return new UserResponse(user.getId(), user.getName(), user.getEmail(), user.getGiftPoints(),
+                    user.getRole());
         }
     }
 

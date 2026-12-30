@@ -27,10 +27,11 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**",
-                                "/swagger-ui/**", "/swagger-ui.html", "/actuator/health").permitAll()
+                                "/swagger-ui/**", "/swagger-ui.html", "/actuator/health", "/error").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/books/recommended").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/books/**", "/api/categories/**", "/api/brands",
-                                "/api/authors/**").permitAll()
+                                "/api/authors/**", "/api/store").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

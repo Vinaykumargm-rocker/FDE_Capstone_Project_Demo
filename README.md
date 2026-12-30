@@ -17,6 +17,9 @@ More documentation: [data model + wireframe traceability](docs/DESIGN.md) ·
 | Login / user authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/me` |
 | Select category, browse, search, filter (language, format, price), sort | `GET /api/categories`, `GET /api/books` |
 | Product page: detail, author, reviews, related reads | `GET /api/books/{id}`, `/related`, `/reviews`, `GET /api/authors/{id}` |
+| Cross-sell ("Customers also bought") and up-sell | `GET /api/books/{id}/cross-sell`, `GET /api/books/{id}/up-sell` |
+| Store policies (tax, delivery, cancellation, returns) | `GET /api/store` |
+| Catalogue maintenance (ADMIN only) | `POST/PUT /api/admin/categories`, `POST /api/admin/authors`, `POST/PUT /api/admin/books` |
 | Tentative delivery date | `estimatedDelivery` on every book payload |
 | Recommended / bestsellers / new launches | `GET /api/books/recommended`, `/bestsellers`, `/new-launches` |
 | Wishlist | `GET/POST/DELETE /api/wishlist/{bookId}` |
@@ -59,9 +62,16 @@ Full contract: [docs/openapi.yaml](docs/openapi.yaml). When the app runs, Swagge
   carrier integration moves them.
 - **Cancel:** within 48 hours of payment. Once the forward shipment is SHIPPED the whole order (ebooks too) can no
   longer be cancelled; ebook-only orders are only bound by the 48-hour rule.
+- **Roles and entitlement:** a user is a `CUSTOMER` (default) or an `ADMIN`. `/api/admin/**` answers 401 without a token
+  and 403 for a customer. A category can be `membersOnly`: guests (no token) do not see it, nor books that are only in
+  members-only categories (404 on the book endpoints); logged-in users see everything. Nothing is members-only in the
+  seed data. Book Worm is a single store, so there is no "create store" call; `GET /api/store` publishes the policies.
+- **Cross-sell / up-sell:** cross-sell = books bought together with this one in confirmed orders (most often first),
+  topped up to 6 with other books by the same author; up-sell = same category, more expensive and rated at least as
+  well (best rated first, then cheapest), at most 6. Neither contains the book itself.
 - **Returns:** physical books of a DELIVERED order, within `app.returns.window-days` (default 7) **of the delivery
   timestamp**; ebooks cannot be returned. Partial and repeated returns are allowed, concurrent requests are serialised
-  (row lock) so more copies than were bought can never be returned. Returns are auto-approved (there are no roles).
+  (row lock) so more copies than were bought can never be returned. Returns are auto-approved (there is no approval step).
   Status is visible in `GET /api/orders/{id}/returns`: REQUESTED -> PICKED_UP -> IN_TRANSIT -> RECEIVED -> REFUNDED.
   - The refund covers the items only: the **delivery charge is never refunded**, and across partial returns the total
     refunded never exceeds what was paid for those items (the last return takes the rounding remainder).
@@ -86,7 +96,8 @@ Prerequisites: JDK 21, Maven 3.9+, PostgreSQL 14+ (Community Edition).
 3. Open `http://localhost:8080/swagger-ui.html` or call the API with Insomnia/curl.
 
 Configuration (environment variables, see `src/main/resources/application.properties`):
-`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `SERVER_PORT`, `APP_SHIPPING_MOCK_CARRIER_ENABLED`.
+`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `SERVER_PORT`, `APP_SHIPPING_MOCK_CARRIER_ENABLED`,
+`APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`.
 
 ### Reviewer setup: JWT secret and mock carrier
 
@@ -116,6 +127,17 @@ $env:APP_SHIPPING_MOCK_CARRIER_TICK_MS = "5000"   # optional      export APP_SHI
 (equivalently `app.shipping.mock-carrier.enabled=true` and `app.shipping.mock-carrier.tick-ms=5000` in
 `local.properties`). The default tick is 30 seconds. There is deliberately no endpoint for customers to change a shipment
 status. The return window is `app.returns.window-days` (default 7).
+
+### Admin account
+
+There is no default admin. To get one, set both variables before starting the app; the account is created (or an existing
+user with that email is promoted) at startup. Then log in through `POST /api/auth/login` and use the token on `/api/admin/**`.
+
+```
+# PowerShell                                   # bash
+$env:APP_ADMIN_EMAIL = "owner@example.com"     export APP_ADMIN_EMAIL=owner@example.com
+$env:APP_ADMIN_PASSWORD = "<your password>"    export APP_ADMIN_PASSWORD="<your password>"
+```
 
 ## Quick API walkthrough
 
@@ -147,11 +169,11 @@ npm run build      # production bundle in frontend/dist
 | Screen (wireframe) | Route |
 |---|---|
 | Catalogue: categories, search/filters/sort, Recommended, Bestsellers, New Launches | `/` |
-| Product page: details, writer, reviews, Related Reads | `/books/:id` |
+| Product page: details, writer, reviews, Related Reads, Customers also bought, Upgrade your pick | `/books/:id` |
 | Cart + delivery address + Grand Total (coupon, gift points) | `/cart` |
 | Payment (card / UPI / wallet) | `/pay/:orderId` |
 | Purchase confirmation | `/confirmation/:orderId` |
-| My Orders: Buy it Again, cancel within 48 h | `/orders` |
+| My Orders: Buy it Again, cancel within 48 h, modify unpaid order, shipment status, return items, retry refund | `/orders` |
 | My Wishlist | `/wishlist` |
 | Login / Register | `/login` |
 
@@ -168,6 +190,8 @@ mvn verify        # runs the tests and writes the JaCoCo report to target/site/j
 - `StoreApiIntegrationTest` - MockMvc tests of the full journey (register, cart, order, payment, declined payment,
   cancel/refund, 48-hour rule, search, recommendations, Buy It Again, wishlist, reviews, validation and auth errors)
   against in-memory H2 (Flyway is disabled in the `test` profile; Hibernate builds the schema there).
+- `AdminAndCatalogueIntegrationTest` - roles (401 / 403 / 201 on `/api/admin/**`), the admin bootstrap, catalogue
+  maintenance, members-only hiding, cross-sell, up-sell and `/api/store`.
 - `ShippingAndReturnsIntegrationTest` - modify order (including a modify racing a payment), shipments (ebook-only and
   mixed orders), cancel rules, return rules and window, refund maths (delivery excluded, partial returns, rounding),
   gift points never below 0, failed-refund retry (no double restock/points), two simultaneous return requests, and
@@ -193,12 +217,14 @@ src/main/java/com/bookworm
 
 ## Design notes / known limitations
 
-- Schema changes go through Flyway (`src/main/resources/db/migration`); add a new `V4__...sql` file for each change
-  (V1-V3 are applied and never edited).
+- Schema changes go through Flyway (`src/main/resources/db/migration`); add a new `V5__...sql` file for each change
+  (V1-V4 are applied and never edited).
   Hibernate runs with `ddl-auto=validate` and will refuse to start if entities and schema drift apart.
 - Payment uses a mock gateway; a real provider means adding another `PaymentGateway` implementation and setting
   `app.payment.gateway`.
 - `Book` has an optimistic-lock `@Version`, so two concurrent last-copy purchases cannot both succeed (the loser gets 409).
 - Carrier integration is a mock: statuses come from `CarrierService` (driven by the optional mock carrier), not from a
-  real carrier API or webhook. Returns are auto-approved because there are no roles.
-- Not implemented: roles/entitlements, store and catalog admin, login rate limiting, single-use coupons, expiry of unpaid orders (see `docs/DESIGN.md`).
+  real carrier API or webhook. Returns are auto-approved.
+- Not implemented: an admin web UI (the admin API is used through Swagger UI / Postman), per-plan entitlements (only guest vs
+  logged-in), carrier rate calculation, a real carrier, login rate limiting, single-use coupons, expiry of unpaid orders
+  (see `docs/DESIGN.md`). The slide 11 "ICA" test generator was not run; an input pack is in `docs/ICA_TESTGEN.md`.

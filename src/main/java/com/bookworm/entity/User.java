@@ -14,6 +14,8 @@ import java.time.Instant;
 @Builder
 public class User {
 
+    public enum Role { CUSTOMER, ADMIN }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -30,6 +32,11 @@ public class User {
 
     @Column(nullable = false)
     private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private Role role = Role.CUSTOMER;
 
     @Builder.Default
     private int giftPoints = 0;
