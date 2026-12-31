@@ -44,7 +44,7 @@ Contrast: text `#f4f4f4` on `#262626` and white on `#0f62fe` are both well above
 | Form | `.form`, `.form.two-col`, `.span2` | Label above field; two-column grid with full-width rows |
 | Tabs | `.tabs` | Equal-width buttons; active is blue. Used for payment method and the admin workspace |
 | Book card | `.book-card` | Cover, title, author link, chips, price, delivery date, add buttons |
-| Cover | `.cover.sm/.md/.lg` | Generated coloured placeholder (the seed data has no image URLs) |
+| Cover | `.cover.sm/.md/.lg` | Open Library cover image by ISBN; a generated coloured tile with the title when the URL is missing or fails to load. Authors use the same rule with an initials avatar |
 | Chip | `.chip` | Category and format labels |
 | Status pill | `.status` | Colour by status, see below |
 | Stepper | `.stepper` | Quantity minus / plus in the cart |

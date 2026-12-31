@@ -16,7 +16,7 @@ flowchart LR
     Swagger["Swagger UI / OpenAPI"] --- API
 ```
 
-Solid lines are always used. Dotted lines are integrations behind an interface: the payment gateway and the carrier are
+The browser also loads cover and author images directly from `covers.openlibrary.org`; the API only stores the URLs. Solid lines are always used. Dotted lines are integrations behind an interface: the payment gateway and the carrier are
 mocks, Open Library is a real HTTP call that may fail without breaking the request.
 
 ## 2. Repository layout
@@ -113,7 +113,7 @@ the gateway refund is a separate step so a failed refund can be retried without 
 
 ### Book request
 
-The customer posts title, author and optional ISBN. The ISBN checksum is checked first (400 on failure). The Open Library
+The customer posts title, author and an ISBN (required, 400 if missing). The ISBN checksum is checked first (400 on failure). The Open Library
 call runs outside the database transaction with a 3 second timeout (`app.book-lookup.timeout-ms`); a failure only sets
 `verified=false`. An admin then moves the request through `SUBMITTED`, `APPROVED`, `REJECTED`, `ADDED`.
 

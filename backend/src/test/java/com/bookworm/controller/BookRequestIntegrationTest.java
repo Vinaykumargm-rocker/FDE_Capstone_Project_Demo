@@ -28,6 +28,7 @@ class BookRequestIntegrationTest extends ApiTestSupport {
     private static final String VALID_ISBN13_PLAIN = "9780140328721";
 
     private int create(String token, Map<String, Object> body) throws Exception {
+        when(bookLookup.lookup(VALID_ISBN13_PLAIN)).thenReturn(new BookLookup.Result(BookLookup.Outcome.NOT_FOUND, null));
         String json = send(post("/api/book-requests"), token, body).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(json, "$.id");
@@ -84,11 +85,12 @@ class BookRequestIntegrationTest extends ApiTestSupport {
     }
 
     @Test
-    void requestWithoutIsbnIsAcceptedWithoutALookup() throws Exception {
-        send(post("/api/book-requests"), register(), Map.of("title", "No Isbn Book", "author", "Anon"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.isbn").doesNotExist())
-                .andExpect(jsonPath("$.verified").value(false));
+    void requestWithoutIsbnIsRejected() throws Exception {
+        String token = register();
+        send(post("/api/book-requests"), token, Map.of("title", "No Isbn Book", "author", "Anon"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.isbn").exists());
+        send(post("/api/book-requests"), token, Map.of("title", "No Isbn Book", "author", "Anon", "isbn", "  "))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.isbn").exists());
         verify(bookLookup, never()).lookup(anyString());
     }
 
@@ -108,8 +110,8 @@ class BookRequestIntegrationTest extends ApiTestSupport {
     void customersSeeOnlyTheirOwnRequests() throws Exception {
         String alice = register();
         String bob = register();
-        int aliceRequest = create(alice, Map.of("title", "Alice Book", "author", "A"));
-        create(bob, Map.of("title", "Bob Book", "author", "B"));
+        int aliceRequest = create(alice, Map.of("title", "Alice Book", "author", "A", "isbn", VALID_ISBN13_PLAIN));
+        create(bob, Map.of("title", "Bob Book", "author", "B", "isbn", VALID_ISBN13_PLAIN));
 
         send(get("/api/book-requests"), alice, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
@@ -123,7 +125,7 @@ class BookRequestIntegrationTest extends ApiTestSupport {
     void adminReviewsRequestsAndTheCustomerSeesTheOutcome() throws Exception {
         String customer = register();
         String admin = adminToken();
-        int id = create(customer, Map.of("title", "Wanted Book", "author", "Wanted Author"));
+        int id = create(customer, Map.of("title", "Wanted Book", "author", "Wanted Author", "isbn", VALID_ISBN13_PLAIN));
 
         // customers cannot use the admin endpoints
         send(get("/api/admin/book-requests"), customer, null).andExpect(status().isForbidden());

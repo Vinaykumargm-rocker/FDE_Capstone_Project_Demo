@@ -19,6 +19,7 @@ public final class NewBookRequestDtos {
             @Size(max = 200, message = "title must be at most 200 characters") String title,
             @NotBlank(message = "author is required")
             @Size(max = 200, message = "author must be at most 200 characters") String author,
+            @NotBlank(message = "isbn is required")
             @Size(max = 20, message = "isbn must be at most 20 characters") String isbn) {
     }
 

@@ -80,6 +80,10 @@ from user input). The client follows redirects, because Open Library redirects I
 service, not by the customer. The call has a 3 second timeout and a failure never blocks the request.
 `app.book-lookup.enabled=false` turns it off.
 
+The browser (not the server) also loads book covers and author photos from `covers.openlibrary.org`. Those requests
+carry no token and no user data, but Open Library can see the visitor's IP address and the images are not under our control.
+The UI shows a fallback if one fails.
+
 ## 8. Known gaps
 
 | Gap | Impact | Suggested fix |

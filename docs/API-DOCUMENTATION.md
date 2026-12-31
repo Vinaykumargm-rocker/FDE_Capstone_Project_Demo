@@ -96,7 +96,7 @@ cards ending `0002`, `9995`, `0069`, `0119`; UPI ids starting `fail@`; wallet pa
 ### Book requests (customer)
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/book-requests` | `{title, author, isbn?}`; 400 for a bad ISBN checksum; `verified` shows the Open Library result |
+| POST | `/api/book-requests` | `{title, author, isbn}` (all required); 400 for a missing ISBN or a bad ISBN checksum; `verified` shows the Open Library result |
 | GET | `/api/book-requests`, `/api/book-requests/{id}` | Own requests only; 404 for someone else's |
 
 ### Admin (role `ADMIN`; 401 without a token, 403 for a customer)

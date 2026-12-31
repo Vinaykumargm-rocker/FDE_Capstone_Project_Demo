@@ -1792,7 +1792,7 @@
             "name": "9 Book requests (customer token; review needs the ADMIN token)",
             "item": [
                 {
-                    "name": "Request a book (ISBN optional, checked against Open Library)",
+                    "name": "Request a book (ISBN required, checked against Open Library)",
                     "request": {
                         "method": "POST",
                         "header": [

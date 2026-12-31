@@ -406,9 +406,9 @@ paths:
       tags:
       - Book requests
       description: >-
-        Ask for a book the store does not carry. The ISBN is optional; when given, its checksum is validated
-        (400 if wrong) and Open Library is asked whether it exists. The request is saved either way: verified is
-        true only when Open Library knows the ISBN, and a lookup failure never blocks the request.
+        Ask for a book the store does not carry. The ISBN is required (400 if missing or blank); its checksum is
+        validated (400 if wrong) and Open Library is asked whether it exists. The request is saved either way:
+        verified is true only when Open Library knows the ISBN, and a lookup failure never blocks the request.
       operationId: createBookRequest
       requestBody:
         content:
@@ -424,7 +424,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NewBookRequestResponse"
         "400":
-          description: Validation failed or the ISBN checksum is wrong
+          description: Validation failed, the ISBN is missing, or the ISBN checksum is wrong
   /api/book-requests/{id}:
     get:
       tags:
@@ -1435,6 +1435,7 @@ components:
     NewBookRequestCreate:
       required:
       - author
+      - isbn
       - title
       type: object
       properties:
@@ -1450,7 +1451,7 @@ components:
           maxLength: 20
           minLength: 0
           type: string
-          description: Optional ISBN-10 or ISBN-13; hyphens and spaces are ignored.
+          description: Required ISBN-10 or ISBN-13; hyphens and spaces are ignored.
     NewBookRequestReview:
       required:
       - status

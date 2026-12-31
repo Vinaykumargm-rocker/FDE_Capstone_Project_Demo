@@ -77,7 +77,7 @@ address, see the Grand Total, pay, get a confirmation, then track, cancel, modif
 
 | Id | Requirement | Where |
 |---|---|---|
-| R1 | A customer can request a book the store does not carry: title, author, optional ISBN | `POST /api/book-requests` |
+| R1 | A customer can request a book the store does not carry: title, author and a required ISBN (400 if missing) | `POST /api/book-requests` |
 | R2 | An ISBN-10 or ISBN-13 must have a valid checksum (400 otherwise); it is also looked up in Open Library. A failed lookup never blocks the request: it is saved as "not verified" | `Isbn`, `OpenLibraryBookLookup`, `BookRequestIntegrationTest` |
 | R3 | A customer sees only their own requests and their status (`SUBMITTED`, `APPROVED`, `REJECTED`, `ADDED`) | `GET /api/book-requests`, `/{id}` |
 | R4 | An admin lists all requests (filter by status) and sets the status and a note | `GET /api/admin/book-requests`, `PUT /api/admin/book-requests/{id}` |

@@ -30,23 +30,21 @@ public class NewBookRequestService {
      * Only the final save runs in a transaction.
      */
     public Response create(User user, Create request) {
-        String isbn = request.isbn() == null || request.isbn().isBlank() ? null : Isbn.normalize(request.isbn());
-        if (isbn != null && !Isbn.isValid(isbn)) {
+        String isbn = Isbn.normalize(request.isbn());
+        if (!Isbn.isValid(isbn)) {
             throw new BadRequestException("ISBN is not a valid ISBN-10 or ISBN-13");
         }
 
         boolean verified = false;
-        String note = "No ISBN given, so the book could not be verified";
-        if (isbn != null) {
-            BookLookup.Result result = bookLookup.lookup(isbn);
-            switch (result.outcome()) {
-                case FOUND -> {
-                    verified = true;
-                    note = result.title() == null ? "Found in Open Library" : "Found in Open Library: " + result.title();
-                }
-                case NOT_FOUND -> note = "ISBN is well-formed but was not found in Open Library";
-                case UNAVAILABLE -> note = "Open Library could not be reached, so the book is not verified";
+        String note = "";
+        BookLookup.Result result = bookLookup.lookup(isbn);
+        switch (result.outcome()) {
+            case FOUND -> {
+                verified = true;
+                note = result.title() == null ? "Found in Open Library" : "Found in Open Library: " + result.title();
             }
+            case NOT_FOUND -> note = "ISBN is well-formed but was not found in Open Library";
+            case UNAVAILABLE -> note = "Open Library could not be reached, so the book is not verified";
         }
         if (note.length() > 200) {
             note = note.substring(0, 200);

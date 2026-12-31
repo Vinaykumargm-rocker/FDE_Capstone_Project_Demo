@@ -84,7 +84,7 @@ erDiagram
     NEW_BOOK_REQUEST { bigint id PK
                        string title
                        string author "free text"
-                       string isbn "optional, checksum-validated"
+                       string isbn "required by the API, checksum-validated; nullable for old rows"
                        boolean verified "found in Open Library"
                        string status "SUBMITTED, APPROVED, REJECTED, ADDED"
                        string admin_note
@@ -136,8 +136,11 @@ on `Payment`); otherwise the tests would not see them.
 
 ## 5. Seed data
 
-`DataSeeder` inserts demo authors, categories, books and the coupons `SAVE100` (minimum order Rs. 400) and `WELCOME50`
-on the first start (when there are no categories yet). Nothing is members-only in the seed data. The first admin is created
+`DataSeeder` inserts 20 categories, 14 authors, 16 real books and the coupons `SAVE100` (minimum order Rs. 400) and `WELCOME50`
+on the first start (when there are no categories yet). Titles, authors, ISBNs and publishers come from Open Library; prices,
+stock and sales figures are invented. `book.cover_url` and `author.photo_url` hold Open Library image URLs
+(`covers.openlibrary.org/b/isbn/<isbn>-L.jpg` and `/a/olid/<author id>-M.jpg`, both with `?default=false` so a missing image
+is a 404 and the UI shows its fallback). To reseed an existing database, drop and recreate it. Nothing is members-only in the seed data. The first admin is created
 at startup from `APP_ADMIN_EMAIL` and `APP_ADMIN_PASSWORD`, not by a migration.
 
 ## 6. Setup and checks

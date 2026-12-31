@@ -35,7 +35,7 @@ The repository has two parts: [ackend/](backend) (Spring Boot API, Maven, Flywa
 | Modify an unpaid order (address, lines, coupon, gift points) | `PUT /api/orders/{id}` |
 | Shipment tracking | `GET /api/orders/{id}/shipments` |
 | Return items, track the return, retry a failed refund | `POST/GET /api/orders/{id}/returns`, `POST /api/orders/{id}/returns/{returnId}/retry-refund` |
-| Request a book the store does not carry, track the request (optional ISBN is checked against Open Library) | `POST/GET /api/book-requests`, `GET /api/book-requests/{id}` |
+| Request a book the store does not carry, track the request (the ISBN is required and is checked against Open Library) | `POST/GET /api/book-requests`, `GET /api/book-requests/{id}` |
 | Review book requests (ADMIN only) | `GET /api/admin/book-requests`, `PUT /api/admin/book-requests/{id}` |
 
 Full contract: [docs/openapi.yaml](docs/openapi.yaml). When the app runs, Swagger UI is at
@@ -188,7 +188,7 @@ npm run build      # production bundle in frontend/dist
 | Admin workspace (ADMIN users only; they see nothing else): tabs Books, Authors, Categories, Book requests | `/admin` |
 | Login / Register | `/login` |
 
-Book covers are generated placeholders because the seed data has no image URLs.
+The demo catalogue is 16 real books. Covers (by ISBN) and author photos (by author id) are loaded by the browser from Open Library (`covers.openlibrary.org`, free, no key); if an image cannot be loaded the UI falls back to a generated cover or an initials avatar. The catalogue is seeded only into an empty database: to get it on an existing install, drop and recreate the `bookworm` database and restart the backend.
 
 
 ## Tests
@@ -266,7 +266,7 @@ frontend/src
 - `Book` has an optimistic-lock `@Version`, so two concurrent last-copy purchases cannot both succeed (the loser gets 409).
   `pay()` also locks the order row first, so two simultaneous payments of one order charge once. V5 adds database checks
   (stock never negative, one payment per order). Limits are listed in `docs/ARCHITECTURE.md`.
-- Book requests call Open Library (free, no key) only when an ISBN is given. A failure or timeout never blocks the
+- Book requests call Open Library (free, no key) to check the required ISBN. A failure or timeout never blocks the
   request; it is saved as "not verified". Turn the call off with `app.book-lookup.enabled=false`.
 - Carrier integration is a mock: statuses come from `CarrierService` (driven by the optional mock carrier), not from a
   real carrier API or webhook. Returns are auto-approved.

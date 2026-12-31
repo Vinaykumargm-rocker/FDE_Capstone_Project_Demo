@@ -21,8 +21,8 @@ export default function BookRequests() {
   async function submit(e) {
     e.preventDefault();
     setError('');
-    if (!form.title.trim() || !form.author.trim()) {
-      setError('Title and author are required');
+    if (!form.title.trim() || !form.author.trim() || !form.isbn.trim()) {
+      setError('Title, author and ISBN are required');
       return;
     }
     setBusy(true);
@@ -42,10 +42,14 @@ export default function BookRequests() {
     <div>
       <h1>Request a Book</h1>
       <form className="panel form" onSubmit={submit}>
-        <p className="muted">Can&apos;t find a book? Tell us and we will review the request. The ISBN is optional; if you give one we check it.</p>
+        <p className="muted">Can&apos;t find a book? Tell us and we will review the request. We check the ISBN you give.</p>
         <label>Title<input value={form.title} onChange={setField('title')} maxLength={200} /></label>
         <label>Author<input value={form.author} onChange={setField('author')} maxLength={200} /></label>
-        <label>ISBN (optional)<input value={form.isbn} onChange={setField('isbn')} maxLength={20} placeholder="978-0-14-032872-1" /></label>
+        <label>ISBN<input value={form.isbn} onChange={setField('isbn')} maxLength={20} required placeholder="978-0-14-032872-1" /></label>
+        <small className="muted">
+          How to find a real ISBN: look on the back cover or the copyright page of the book (a 10 or 13 digit
+          number, usually printed above the barcode), or search the title on openlibrary.org or a bookseller&apos;s site.
+        </small>
         {error && <p className="error">{error}</p>}
         <div><button className="btn" disabled={busy}>{busy ? 'Submitting…' : 'Submit request'}</button></div>
       </form>

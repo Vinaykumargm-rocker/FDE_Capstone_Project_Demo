@@ -1,7 +1,10 @@
-/** Book cover placeholder (the seeded books have no image URL): a coloured tile with the title. */
+import { useState } from 'react';
+
+/** Book cover image; a coloured tile with the title when there is no URL or the image cannot be loaded. */
 export default function Cover({ book, size = 'md' }) {
-  if (book.coverUrl) {
-    return <img className={`cover ${size}`} src={book.coverUrl} alt={book.title} />;
+  const [failed, setFailed] = useState(false);
+  if (book.coverUrl && !failed) {
+    return <img className={`cover ${size}`} src={book.coverUrl} alt={book.title} onError={() => setFailed(true)} />;
   }
   const hue = (book.id * 47) % 360;
   return (

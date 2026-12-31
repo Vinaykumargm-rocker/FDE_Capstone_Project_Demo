@@ -100,7 +100,7 @@ Slide 4 (architecture) lists more than the wireframes show. What is still **not*
 - **Shipping:** real carrier integration and shipping-rate calculation. (Delivery estimate exists; shipment and return
   statuses are built, but only against a mock carrier - see section 12.)
 - Also: no login rate limiting; coupons are reusable; pending orders never expire and do not reserve stock; payments use
-  a mock gateway; book covers are generated placeholders, not real images.
+  a mock gateway; book covers were generated placeholders until section 17.
 
 I earlier said admin features were "not in the wireframes". That was true of the wireframes but wrong against slide 4,
 which lists them. Modify order, return order and shipments were then specified in `docs/openapi.yaml` first, approved with
@@ -227,7 +227,7 @@ Decisions Bob made **without asking** (please review them):
   The same two rules are also on the entities because the H2 tests do not run Flyway.
 - **Still true:** the gateway call runs inside the database transaction; stock is not reserved at order creation; unpaid
   orders do not expire.
-- **Book requests:** ISBN optional; checksum checked (400 if wrong); Open Library lookup sets `verified`; a failed lookup
+- **Book requests:** ISBN optional at the time (made required in section 18); checksum checked (400 if wrong); Open Library lookup sets `verified`; a failed lookup
   never blocks the request. The lookup runs outside the database transaction. Statuses `SUBMITTED, APPROVED, REJECTED,
   ADDED`. Customers see only their own requests.
 - **Admin UI:** one `/admin` page in the same React app, shown only to `ADMIN` users (the server is the real guard).
@@ -279,3 +279,39 @@ were calculated by hand, and `SECURITY.md` is a review by reading, not a penetra
 
 **Still not verified:** Open Library from this PC (only the fake-server test), the admin UI in a browser, and how
 real shops validate addresses.
+
+## 17. Real catalogue with covers and author photos (last enhancement)
+The owner asked for images from the Google Books API for the books and their authors. Bob checked first and reported:
+the seeded books and authors were fictional, so no service has real images for them; Google Books has no author photos;
+and an unauthenticated Google Books call from this PC answered 429. The owner chose **Open Library instead of Google**
+(reachable here, no key, covers and author photos) and a real catalogue.
+- **What changed:** `DataSeeder` now seeds 16 real books by 14 real authors. Covers are
+  `https://covers.openlibrary.org/b/isbn/<isbn>-L.jpg?default=false` and author photos
+  `https://covers.openlibrary.org/a/olid/<id>-M.jpg?default=false`. The URLs are stored in the existing `cover_url` and
+  `photo_url` columns, so there is no API change, no migration and no runtime call to Open Library for images: the browser
+  loads them. `Cover.jsx` and `Avatar.jsx` fall back to the generated tile or initials if an image fails.
+- **Checked by running:** every ISBN was looked up in Open Library (title and publisher match); all 16 covers and all 14 author
+  photos returned real images (HTTP 200, `image/*`, larger than 2 KB) through the URLs the running API returns; the Hindi
+  cover (Godaan) was looked at. Two lookup mistakes were caught: "Frank Herbert" first matched a different person with no photo,
+  and Marie Kondo had no photo, so that book was replaced by Rich Dad Poor Dad. 62 backend tests and the UI build pass.
+- **Decisions Bob made without asking:** which 16 books; descriptions and author bios written by Bob from general knowledge
+  (short and factual, but not checked against a source); publishers as listed by Open Library for that ISBN; prices, stock,
+  sales numbers and the 4.0 rating are invented; "The Power of Now" and "The Martian" are labelled EBOOK so the ebook-only
+  order path can be demoed, although the cover is the print edition's.
+- **Side effect:** the seed runs only on an empty database, so the existing `bookworm` database was dropped and recreated
+  (test customers and book requests from earlier checks are gone).
+- **Not verified:** how the images look in a browser (only the image bytes and the Hindi cover were inspected); the demo needs
+  internet access, otherwise the placeholders show; Open Library could rate-limit many requests.
+## 18. ISBN made mandatory on book requests (owner's request)
+
+- **Request:** the owner asked for the ISBN field on "Request a Book" to be mandatory, with a hint underneath on how to find a
+  real ISBN.
+- **What Bob did (spec first):** `docs/openapi.yaml` now lists `isbn` as required; the DTO has `@NotBlank`, so a missing or blank
+  ISBN is a 400 with `errors.isbn`; the service always checksum-validates and looks the ISBN up (the "no ISBN given" branch is
+  gone); the form input is `required`, the label no longer says "(optional)", and a small help text says to look on the back
+  cover or copyright page, or search the title on openlibrary.org or a bookseller's site.
+- **Decision Bob made without asking:** the rule is enforced in the API, not only in the form, because a form-only check can
+  be bypassed. This is a breaking change for any API client that sent no ISBN. The `isbn` column stays nullable, so existing
+  rows without an ISBN stay valid (no migration).
+- **Tests:** the test that accepted a request without an ISBN was replaced by one that expects 400 for a missing and a blank
+  ISBN; the other seven book-request tests are unchanged.
