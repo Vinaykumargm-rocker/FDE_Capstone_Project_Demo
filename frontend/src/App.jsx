@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar.jsx';
 import RequireAuth from './components/RequireAuth.jsx';
 import Catalogue from './pages/Catalogue.jsx';
@@ -16,6 +17,15 @@ import { useStore } from './store.jsx';
 
 export default function App() {
   const { ready, toast, user } = useStore();
+  const { pathname } = useLocation();
+
+  // The payment and purchase-confirmation screens sit on the illustrated books background.
+  const booksBackdrop = pathname.startsWith('/pay/') || pathname.startsWith('/confirmation/');
+  useEffect(() => {
+    document.body.classList.toggle('books-bg', booksBackdrop);
+    return () => document.body.classList.remove('books-bg');
+  }, [booksBackdrop]);
+
   if (!ready) return <p className="loading">Loading…</p>;
 
   // An admin only ever sees the admin workspace; every other address leads back to it.

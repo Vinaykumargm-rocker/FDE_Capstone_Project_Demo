@@ -315,3 +315,19 @@ and an unauthenticated Google Books call from this PC answered 429. The owner ch
   rows without an ISBN stay valid (no migration).
 - **Tests:** the test that accepted a request without an ISBN was replaced by one that expects 400 for a missing and a blank
   ISBN; the other seven book-request tests are unchanged.
+- **Update to the section 15 limit:** later the same day openlibrary.org was reachable from this PC. Live requests through the
+  running API with ISBN 9780140328721 came back verified ("Found in Open Library: Fantastic Mr. Fox"). The first lookup after a
+  backend restart timed out once (3 s limit) and was saved as not verified, which is the designed fallback.
+
+## 19. Books background on the payment screens (owner's request)
+
+- **Request:** slides 9 and 10 of the brief show the payment screen and the purchase-success screen on an illustrated
+  navy background of books; the owner asked for that background.
+- **What Bob did:** the PPT has no stand-alone background image (it exists only inside the two wireframe screenshots, behind the
+  cards), so Bob drew a similar SVG (`frontend/public/books-bg.svg`: navy base, orange, blue and yellow books, an open book,
+  diamonds and squiggles). `App.jsx` adds a `books-bg` class to `<body>` on `/pay/*` and `/confirmation/*` only, and
+  `styles.css` sets the image as a fixed, cover-sized background for that class.
+- **Decision without asking:** an original SVG approximation, not the exact artwork from the slides; the open book is the
+  roughest shape.
+- **Checked:** `npm run build` passes; the SVG renders (headless Edge screenshot) and is served by the dev server. **Not
+  checked:** the two screens in a browser with a real order (needs a logged-in customer).
