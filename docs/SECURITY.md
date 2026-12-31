@@ -84,17 +84,3 @@ The browser (not the server) also loads book covers and author photos from `cove
 carry no token and no user data, but Open Library can see the visitor's IP address and the images are not under our control.
 The UI shows a fallback if one fails.
 
-## 8. Known gaps
-
-| Gap | Impact | Suggested fix |
-|---|---|---|
-| No rate limiting or lockout on login | Password guessing is possible | A filter or gateway limit per IP and per email |
-| No token revocation, 120 minute lifetime | A stolen token works until it expires | Short-lived access token plus refresh token, or a deny list |
-| Token kept in `localStorage` by the UI | Any script injected into the page could read it | An HttpOnly cookie, and a strict Content-Security-Policy |
-| No HTTPS, security headers or CORS policy in the app | Needs a reverse proxy in production; the Vite proxy avoids CORS in development | Terminate TLS at a proxy and add headers there |
-| The admin can call customer endpoints | Only the UI keeps the roles apart | Deny customer endpoints to `ADMIN` in `SecurityConfig` |
-| Admin actions are not audit-logged | No record of who changed a price | Log admin writes with user and time |
-| Coupons can be reused; unpaid orders never expire | Business abuse, not a data leak | Single-use flag and an expiry job |
-| No dependency or secret scanning in CI | Known-vulnerable libraries could go unnoticed | Dependabot and a secret scanner |
-| Demo database password `postgres` | Fine on a laptop, wrong anywhere else | Set `DB_PASSWORD` |
-| Everything here was reviewed by reading and by the tests, not by a penetration test | Unknown issues may remain | An independent review |
