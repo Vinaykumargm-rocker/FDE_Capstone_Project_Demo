@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useStore } from '../store.jsx';
 
@@ -15,7 +15,7 @@ function EyeIcon({ off }) {
 
 /** Login page (reached from the user icon in the navbar). Login first; "Register here" reveals the sign-up fields. */
 export default function Login() {
-  const { startSession, notify } = useStore();
+  const { user, startSession, notify } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [mode, setMode] = useState('login');
@@ -23,6 +23,9 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Someone who is already logged in has no use for this page (this also covers the moment right after a successful login).
+  if (user) return <Navigate to={location.state?.from || '/'} replace />;
 
   const isLogin = mode === 'login';
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });

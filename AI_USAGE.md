@@ -347,3 +347,7 @@ and an unauthenticated Google Books call from this PC answered 429. The owner ch
   fields, registering through the UI, a wrong-password error, `/cart` while logged out going to `/login` and back to `/cart` after
   login, and "Add to Cart" while logged out going to `/login`. The UI has no automated tests in the repo, so this is not part of
   `scripts/verify.ps1`. The test accounts it created were deleted from the local database afterwards.
+- **Follow-up fix (found by the owner):** a logged-in user who opened /login still saw the login page. Login.jsx now redirects a
+  logged-in user to the page they came from, or home. Checked in the same browser script: logged in + /login goes to home,
+  logged out + /login still shows the form. Not tested: an admin opening /login; the admin-only routes have no /login, so the
+  existing catch-all sends an admin to /admin.
