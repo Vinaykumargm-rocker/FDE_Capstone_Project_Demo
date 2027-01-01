@@ -1,0 +1,1931 @@
+{
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:8080"
+        },
+        {
+            "key": "token",
+            "value": ""
+        },
+        {
+            "key": "addressId",
+            "value": ""
+        },
+        {
+            "key": "orderId",
+            "value": ""
+        },
+        {
+            "key": "returnId",
+            "value": ""
+        },
+        {
+            "key": "categoryId",
+            "value": ""
+        },
+        {
+            "key": "authorId",
+            "value": ""
+        },
+        {
+            "key": "newBookId",
+            "value": ""
+        },
+        {
+            "key": "bookRequestId",
+            "value": ""
+        }
+    ],
+    "info": {
+        "description": "Run folders top to bottom: Auth saves {{token}}, Addresses saves {{addressId}}, Orders saves {{orderId}}.",
+        "name": "Book Worm API",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1 Auth",
+            "item": [
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"name\":\"Asha Rao\",\"email\":\"asha@example.com\",\"password\":\"password123\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/auth/register",
+                            "path": [
+                                "api",
+                                "auth",
+                                "register"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "name": "Register",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "const j = pm.response.json();",
+                                    "pm.collectionVariables.set('token', j.token);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"email\":\"asha@example.com\",\"password\":\"password123\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/auth/login",
+                            "path": [
+                                "api",
+                                "auth",
+                                "login"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "name": "Login",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "const j = pm.response.json();",
+                                    "pm.collectionVariables.set('token', j.token);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "name": "Current user (gift points)",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/users/me",
+                            "path": [
+                                "api",
+                                "users",
+                                "me"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "2 Catalogue",
+            "item": [
+                {
+                    "name": "Categories",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/categories",
+                            "path": [
+                                "api",
+                                "categories"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Search / filter / sort",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "query": [
+                                {
+                                    "key": "category",
+                                    "value": "Self-help"
+                                },
+                                {
+                                    "key": "language",
+                                    "value": "English"
+                                },
+                                {
+                                    "key": "format",
+                                    "value": "PAPERBACK"
+                                },
+                                {
+                                    "key": "minPrice",
+                                    "value": "50"
+                                },
+                                {
+                                    "key": "maxPrice",
+                                    "value": "500"
+                                },
+                                {
+                                    "key": "sort",
+                                    "value": "price_asc"
+                                }
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books?category=Self-help&language=English&format=PAPERBACK&minPrice=50&maxPrice=500&sort=price_asc",
+                            "path": [
+                                "api",
+                                "books"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Book detail",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/1",
+                            "path": [
+                                "api",
+                                "books",
+                                "1"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Related reads",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/1/related",
+                            "path": [
+                                "api",
+                                "books",
+                                "1",
+                                "related"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Cross-sell (customers also bought)",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/1/cross-sell",
+                            "path": [
+                                "api",
+                                "books",
+                                "1",
+                                "cross-sell"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Up-sell (premium alternatives)",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/1/up-sell",
+                            "path": [
+                                "api",
+                                "books",
+                                "1",
+                                "up-sell"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Store and its policies",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/store",
+                            "path": [
+                                "api",
+                                "store"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Reviews",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/1/reviews",
+                            "path": [
+                                "api",
+                                "books",
+                                "1",
+                                "reviews"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Add review",
+                    "request": {
+                        "body": {
+                            "raw": "{\"rating\":5,\"text\":\"Loved it\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/1/reviews",
+                            "path": [
+                                "api",
+                                "books",
+                                "1",
+                                "reviews"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Author",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/authors/1",
+                            "path": [
+                                "api",
+                                "authors",
+                                "1"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "Recommended",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/recommended",
+                            "path": [
+                                "api",
+                                "books",
+                                "recommended"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Bestsellers",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/bestsellers",
+                            "path": [
+                                "api",
+                                "books",
+                                "bestsellers"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "New launches",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/books/new-launches",
+                            "path": [
+                                "api",
+                                "books",
+                                "new-launches"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "3 Wishlist",
+            "item": [
+                {
+                    "name": "List wishlist",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/wishlist",
+                            "path": [
+                                "api",
+                                "wishlist"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Add to wishlist",
+                    "request": {
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/wishlist/1",
+                            "path": [
+                                "api",
+                                "wishlist",
+                                "1"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Remove from wishlist",
+                    "request": {
+                        "method": "DELETE",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/wishlist/1",
+                            "path": [
+                                "api",
+                                "wishlist",
+                                "1"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "4 Cart",
+            "item": [
+                {
+                    "name": "View cart (with coupon preview)",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "query": [
+                                {
+                                    "key": "couponCode",
+                                    "value": "SAVE100"
+                                },
+                                {
+                                    "key": "redeemGiftPoints",
+                                    "value": "false"
+                                }
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/cart?couponCode=SAVE100&redeemGiftPoints=false",
+                            "path": [
+                                "api",
+                                "cart"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Add item",
+                    "request": {
+                        "body": {
+                            "raw": "{\"bookId\":1,\"quantity\":2}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/cart/items",
+                            "path": [
+                                "api",
+                                "cart",
+                                "items"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Change quantity",
+                    "request": {
+                        "body": {
+                            "raw": "{\"quantity\":3}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "PUT",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/cart/items/1",
+                            "path": [
+                                "api",
+                                "cart",
+                                "items",
+                                "1"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Remove item",
+                    "request": {
+                        "method": "DELETE",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/cart/items/1",
+                            "path": [
+                                "api",
+                                "cart",
+                                "items",
+                                "1"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Clear cart",
+                    "request": {
+                        "method": "DELETE",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/cart",
+                            "path": [
+                                "api",
+                                "cart"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "5 Addresses",
+            "item": [
+                {
+                    "name": "List addresses",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/addresses",
+                            "path": [
+                                "api",
+                                "addresses"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"firstName\":\"Asha\",\"lastName\":\"Rao\",\"addressLine\":\"12 MG Road\",\"email\":\"asha@example.com\",\"city\":\"Bengaluru\",\"pinCode\":\"560001\",\"phone\":\"9876543210\",\"state\":\"Karnataka\",\"country\":\"India\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/addresses",
+                            "path": [
+                                "api",
+                                "addresses"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    },
+                    "name": "Create address",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "pm.collectionVariables.set('addressId', pm.response.json().id);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "name": "List the 36 accepted states (dropdown values)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/addresses/states",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "addresses",
+                                "states"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "6 Orders and payment",
+            "item": [
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"addressId\":{{addressId}},\"couponCode\":\"SAVE100\",\"redeemGiftPoints\":false}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders",
+                            "path": [
+                                "api",
+                                "orders"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    },
+                    "name": "Place order from cart",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "pm.collectionVariables.set('orderId', pm.response.json().id);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "name": "Pay - credit card (succeeds)",
+                    "request": {
+                        "body": {
+                            "raw": "{\"method\":\"CREDIT_CARD\",\"cardNumber\":\"4111 1111 1111 1111\",\"nameOnCard\":\"Asha Rao\",\"cvv\":\"123\",\"expiry\":\"12/2099\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/payments",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "payments"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Pay - declined card (402)",
+                    "request": {
+                        "body": {
+                            "raw": "{\"method\":\"CREDIT_CARD\",\"cardNumber\":\"4000 0000 0000 0002\",\"nameOnCard\":\"Asha Rao\",\"cvv\":\"123\",\"expiry\":\"12/2099\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/payments",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "payments"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Pay - UPI",
+                    "request": {
+                        "body": {
+                            "raw": "{\"method\":\"UPI\",\"upiId\":\"asha@okbank\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/payments",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "payments"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Pay - wallet",
+                    "request": {
+                        "body": {
+                            "raw": "{\"method\":\"WALLET\",\"walletProvider\":\"Paytm\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/payments",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "payments"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Order history",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders",
+                            "path": [
+                                "api",
+                                "orders"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Order detail / confirmation",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Buy it again",
+                    "request": {
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/buy-again",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "buy-again"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Cancel (within 48h, refunds)",
+                    "request": {
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/cancel",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "cancel"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "7 Shipping and returns (enable the mock carrier to deliver)",
+            "item": [
+                {
+                    "name": "Modify order (only while PENDING_PAYMENT)",
+                    "request": {
+                        "body": {
+                            "raw": "{\"addressId\":{{addressId}},\"items\":[{\"bookId\":1,\"quantity\":2}],\"couponCode\":null,\"redeemGiftPoints\":false}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "PUT",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Shipments of the order",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/shipments",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "shipments"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"reason\":\"CHANGED_MIND\",\"comment\":\"Changed my mind\",\"items\":[{\"bookId\":1,\"quantity\":1}]}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/returns",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "returns"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    },
+                    "name": "Request a return (after delivery)",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "pm.collectionVariables.set('returnId', pm.response.json().id);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "name": "Returns and their status",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/returns",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "returns"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "Retry a failed refund",
+                    "request": {
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/orders/{{orderId}}/returns/{{returnId}}/retry-refund",
+                            "path": [
+                                "api",
+                                "orders",
+                                "{{orderId}}",
+                                "returns",
+                                "{{returnId}}",
+                                "retry-refund"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "8 Admin (ADMIN role only; 403 for customers)",
+            "item": [
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"email\":\"owner@example.com\",\"password\":\"<APP_ADMIN_PASSWORD>\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/auth/login",
+                            "path": [
+                                "api",
+                                "auth",
+                                "login"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "name": "Log in as the admin (APP_ADMIN_EMAIL / APP_ADMIN_PASSWORD)",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "const j = pm.response.json();",
+                                    "pm.collectionVariables.set('token', j.token);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"name\":\"Collectors\",\"membersOnly\":true}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/admin/categories",
+                            "path": [
+                                "api",
+                                "admin",
+                                "categories"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    },
+                    "name": "Create category (members only)",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "pm.collectionVariables.set('categoryId', pm.response.json().id);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "name": "Update category",
+                    "request": {
+                        "body": {
+                            "raw": "{\"name\":\"Collectors\",\"membersOnly\":false}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "PUT",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/admin/categories/{{categoryId}}",
+                            "path": [
+                                "api",
+                                "admin",
+                                "categories",
+                                "{{categoryId}}"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"name\":\"New Author\",\"bio\":\"Writes books.\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/admin/authors",
+                            "path": [
+                                "api",
+                                "admin",
+                                "authors"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    },
+                    "name": "Create author",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "pm.collectionVariables.set('authorId', pm.response.json().id);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"title\":\"Planting Basics\",\"format\":\"PAPERBACK\",\"language\":\"English\",\"price\":250,\"stock\":10,\"deliveryDays\":4,\"authorId\":{{authorId}},\"categoryIds\":[{{categoryId}}]}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "POST",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/admin/books",
+                            "path": [
+                                "api",
+                                "admin",
+                                "books"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    },
+                    "name": "Create book",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "pm.collectionVariables.set('newBookId', pm.response.json().book.id);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                },
+                {
+                    "name": "Edit book",
+                    "request": {
+                        "body": {
+                            "raw": "{\"title\":\"Planting Basics\",\"format\":\"PAPERBACK\",\"language\":\"English\",\"price\":275,\"stock\":8,\"authorId\":{{authorId}},\"categoryIds\":[{{categoryId}}]}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "PUT",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/admin/books/{{newBookId}}",
+                            "path": [
+                                "api",
+                                "admin",
+                                "books",
+                                "{{newBookId}}"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "name": "List all books (admin view with stock)",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/admin/books",
+                            "path": [
+                                "api",
+                                "admin",
+                                "books"
+                            ]
+                        },
+                        "header": [],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    }
+                },
+                {
+                    "request": {
+                        "body": {
+                            "raw": "{\"name\":\"New Author\",\"bio\":\"Writes books.\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            },
+                            "mode": "raw"
+                        },
+                        "method": "PUT",
+                        "url": {
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "raw": "{{baseUrl}}/api/admin/authors/{{authorId}}",
+                            "path": [
+                                "api",
+                                "admin",
+                                "authors",
+                                "{{authorId}}"
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "auth": {
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "type": "string",
+                                    "value": "{{token}}"
+                                }
+                            ],
+                            "type": "bearer"
+                        }
+                    },
+                    "name": "Edit author",
+                    "event": [
+                        {
+                            "script": {
+                                "exec": [
+                                    "pm.collectionVariables.set('authorId', pm.response.json().id);"
+                                ],
+                                "type": "text/javascript"
+                            },
+                            "listen": "test"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "9 Book requests (customer token; review needs the ADMIN token)",
+            "item": [
+                {
+                    "name": "Request a book (ISBN required, checked against Open Library)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/book-requests",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "book-requests"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"title\":\"Fantastic Mr Fox\",\"author\":\"Roald Dahl\",\"isbn\":\"978-0-14-032872-1\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.collectionVariables.set('bookRequestId', pm.response.json().id);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "My requests",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/book-requests",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "book-requests"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "One of my requests",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/book-requests/{{bookRequestId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "book-requests",
+                                "{{bookRequestId}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "ADMIN: list requests (optional status filter)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/book-requests?status=SUBMITTED",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "book-requests"
+                            ],
+                            "query": [
+                                {
+                                    "key": "status",
+                                    "value": "SUBMITTED"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "ADMIN: approve a request with a note",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/admin/book-requests/{{bookRequestId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "admin",
+                                "book-requests",
+                                "{{bookRequestId}}"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"status\":\"APPROVED\",\"adminNote\":\"Ordering it\"}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

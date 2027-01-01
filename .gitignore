@@ -1,0 +1,39 @@
+# Build output
+target/
+*.class
+hs_err_pid*
+
+# Dependencies and front-end build
+node_modules/
+frontend/dist/
+
+# Secrets and local configuration (never commit)
+.env
+.env.*
+!.env.example
+local.properties
+local.properties.*
+*.verify-bak
+*.pem
+*.key
+*.jks
+*.p12
+*.pfx
+
+# Logs
+*.log
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+# Local-only publishing helpers (kept on disk, not committed)
+scripts/push-to-github.ps1
+scripts/open-pr.ps1
+scripts/prepush-check.ps1
+.bob/skills/publish-to-github/
+
+# Exported OpenAPI spec for drift check
+openapi.generated.yaml

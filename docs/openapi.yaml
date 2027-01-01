@@ -1,0 +1,2151 @@
+openapi: 3.0.1
+info:
+  title: Book Worm API
+  description: "E-bookstore backend: catalogue, cart, orders, payments, wishlist and\
+    \ reviews.\n\nOperations marked APPROVED (modify order, shipments, returns, refund\
+    \ retry) were specified here first, approved with changes, and are implemented\
+    \ against this text. The store, cross-sell, up-sell and admin operations were\
+    \ specified here first as well, then implemented; ADMIN endpoints need a token\
+    \ of a user with role ADMIN. This file is hand-maintained; do not overwrite it with a\
+    \ re-export from the running app (the export is written to backend/target/openapi.generated.yaml, which is git-ignored)."
+  version: 1.0.0
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- bearerAuth: []
+paths:
+  /api/cart/items/{bookId}:
+    put:
+      tags:
+      - Cart
+      operationId: update
+      parameters:
+      - name: bookId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuantityRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+    delete:
+      tags:
+      - Cart
+      operationId: remove_1
+      parameters:
+      - name: bookId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+  /api/addresses/{id}:
+    put:
+      tags:
+      - Addresses
+      operationId: update_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AddressResponse"
+    delete:
+      tags:
+      - Addresses
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+  /api/wishlist/{bookId}:
+    post:
+      tags:
+      - Wishlist
+      operationId: add
+      parameters:
+      - name: bookId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+    delete:
+      tags:
+      - Wishlist
+      operationId: remove
+      parameters:
+      - name: bookId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+  /api/orders:
+    get:
+      tags:
+      - Orders & Payment
+      operationId: history
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderResponse"
+    post:
+      tags:
+      - Orders & Payment
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+  /api/orders/{id}/payments:
+    post:
+      tags:
+      - Orders & Payment
+      operationId: pay
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+  /api/orders/{id}/cancel:
+    post:
+      tags:
+      - Orders & Payment
+      operationId: cancel
+      description: |
+        Cancels the WHOLE order within 48 hours of payment and refunds the full amount paid through the gateway.
+        - Ebook-only order (no physical shipment exists): cancellable for 48 hours after payment; nothing else is checked.
+        - Mixed or physical order: additionally, the FORWARD shipment (which carries only the physical books) must still
+          be CREATED or PACKED. Once it is SHIPPED or later the call answers 409 for the whole order, ebooks included;
+          use a return after delivery for the physical books (ebooks are not returnable).
+        - Cancelling also cancels the FORWARD shipment (status CANCELLED).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "409":
+          description: Older than 48 hours, already cancelled, not paid, or the physical shipment has already shipped
+  /api/orders/{id}/buy-again:
+    post:
+      tags:
+      - Orders & Payment
+      operationId: buyAgain
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+  /api/cart/items:
+    post:
+      tags:
+      - Cart
+      operationId: add_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartItemRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+  /api/books/{id}/reviews:
+    get:
+      tags:
+      - Catalogue
+      operationId: reviews
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewResponse"
+    post:
+      tags:
+      - Catalogue
+      operationId: addReview
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReviewResponse"
+  /api/auth/register:
+    post:
+      tags:
+      - Authentication
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+  /api/auth/login:
+    post:
+      tags:
+      - Authentication
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+  /api/addresses:
+    get:
+      tags:
+      - Addresses
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AddressResponse"
+    post:
+      tags:
+      - Addresses
+      description: "state must be one of the values returned by GET /api/addresses/states; pinCode must not start with 0; phone is an Indian mobile number."
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AddressResponse"
+  /api/addresses/states:
+    get:
+      tags:
+      - Addresses
+      description: The 36 Indian states and union territories accepted in the state field of an address.
+      operationId: states
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
+  /api/book-requests:
+    get:
+      tags:
+      - Book requests
+      description: The logged-in customer's own requests, newest first.
+      operationId: listMyBookRequests
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NewBookRequestResponse"
+    post:
+      tags:
+      - Book requests
+      description: >-
+        Ask for a book the store does not carry. The ISBN is required (400 if missing or blank); its checksum is
+        validated (400 if wrong) and Open Library is asked whether it exists. The request is saved either way:
+        verified is true only when Open Library knows the ISBN, and a lookup failure never blocks the request.
+      operationId: createBookRequest
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBookRequestCreate"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NewBookRequestResponse"
+        "400":
+          description: Validation failed, the ISBN is missing, or the ISBN checksum is wrong
+  /api/book-requests/{id}:
+    get:
+      tags:
+      - Book requests
+      description: One of the customer's own requests (404 for anyone else's).
+      operationId: getBookRequest
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NewBookRequestResponse"
+        "404":
+          description: Not found
+  /api/admin/book-requests:
+    get:
+      tags:
+      - Admin
+      description: All customers' book requests, newest first, optionally filtered by status. ADMIN only.
+      operationId: listBookRequests
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+          - ADDED
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NewBookRequestResponse"
+  /api/admin/book-requests/{id}:
+    put:
+      tags:
+      - Admin
+      description: Set the status of a request and an optional note the customer can see. ADMIN only.
+      operationId: reviewBookRequest
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBookRequestReview"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/NewBookRequestResponse"
+        "404":
+          description: Not found
+        "409":
+          description: Changed by someone else meanwhile; reload and retry
+  /api/wishlist:
+    get:
+      tags:
+      - Wishlist
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+  /api/users/me:
+    get:
+      tags:
+      - Authentication
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+  /api/orders/{id}:
+    get:
+      tags:
+      - Orders & Payment
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+    put:
+      tags:
+      - Orders & Payment
+      summary: "APPROVED - Modify an unpaid order"
+      description: |
+        Rules:
+        - Only the owner can modify, and only while the order is `PENDING_PAYMENT`. A paid order cannot be edited; the
+          customer cancels it (within the cancel rules) or returns items after delivery.
+        - Replaces address, lines, coupon and gift-point choice, then re-prices with the normal pricing rules.
+        - Stock is checked now but not reserved (same as order creation). Coupon and gift-point rules are unchanged.
+        - The cart is not touched.
+        - **Modify racing a payment.** Every modify bumps the order version. If a payment is in progress for the same order,
+          either the modify or the payment is rejected with 409. If the card was already charged when the payment loses,
+          the charge is refunded through the gateway before the 409 is returned, and the order stays `PENDING_PAYMENT`
+          with the modified content.
+      operationId: modifyOrder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModifyOrderRequest"
+      responses:
+        "200":
+          description: Updated order with new pricing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Validation error (empty items, bad quantity, invalid coupon, points above balance)
+        "404":
+          description: Order, address or book not found (also returned for another customer's order)
+        "409":
+          description: Order is not PENDING_PAYMENT, a book is out of stock, or a concurrent payment/modify won
+  /api/orders/{id}/shipments:
+    get:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - Track shipments of an order"
+      description: |
+        Read-only: there is no endpoint that lets a customer set a shipment status. There are no roles yet, so statuses
+        are advanced only by the carrier integration. The bundled mock carrier is **disabled by default**
+        (`app.shipping.mock-carrier.enabled=false`); while disabled a shipment stays in `CREATED`.
+        - The FORWARD shipment is created when the order becomes CONFIRMED and carries **only the physical books**.
+        - An order made only of ebooks has **no shipment** (empty list); ebooks need no physical delivery.
+        - RETURN shipments are added when a return is requested.
+      operationId: shipments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Shipments, oldest first (empty while the order is PENDING_PAYMENT)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShipmentResponse"
+        "404":
+          description: Order not found (also for another customer's order)
+  /api/orders/{id}/returns:
+    get:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - List returns of an order"
+      description: |
+        Every return with its current status, including while the parcel is in transit and once received, plus the
+        embedded RETURN shipment and, when applicable, the refund state (`REFUND_FAILED` is the retryable state).
+      operationId: returns
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Returns for the order, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReturnResponse"
+        "404":
+          description: Order not found (also for another customer's order)
+    post:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - Request a return"
+      description: |
+        Rules:
+        - Order must be CONFIRMED and its FORWARD shipment DELIVERED. Ebook-only orders have no shipment, so nothing in
+          them can be returned.
+        - **Return window: 7 days from the delivery timestamp** (`deliveredAt` set by the carrier when the FORWARD shipment
+          became DELIVERED - not the order or payment time). Configurable with `app.returns.window-days`. Outside the
+          window the API answers 409.
+        - EBOOK lines cannot be returned (400). In a mixed order only the physical books can be returned.
+        - Per book, requested quantity must not exceed purchased quantity minus quantities in all earlier returns
+          (partial and repeated returns are allowed inside the window).
+        - **Concurrency:** requests for the same order are serialised (the order row is locked), so two simultaneous
+          requests can never return more copies than were bought; the second one sees the first and gets 400 if nothing
+          is left to return.
+        - No roles exist, so a valid request is approved automatically and a RETURN shipment is created
+          (`RETURN_REQUESTED`). There is no human approval step.
+        - **Refund amount (fixed when the return is created).** The delivery charge is never refunded. Let
+          `pool = (amount paid - delivery charge) x (physical subtotal / order subtotal)` rounded half-up to 2 decimals.
+          A return refunds `pool x (returned lines subtotal / physical subtotal)` rounded half-up. The return that brings
+          the cumulative returned copies to everything purchasable takes the remainder (`pool - sum of earlier refunds`),
+          so the total refunded over all returns never exceeds `pool` and equals it once everything is returned.
+        - Gift points use the same split: redeemed points restored = floor(share), earned points reversed = floor(share),
+          the last return taking the remainders. Applying them can never push the balance below zero (it is clamped at 0).
+        - The carrier moves the RETURN shipment RETURN_REQUESTED -> RETURN_PICKED_UP -> RETURN_IN_TRANSIT ->
+          RETURN_RECEIVED. On receipt, once only: copies go back into stock (except reason DAMAGED) and points are
+          adjusted. Then the gateway refund is attempted separately; if it fails the return becomes `REFUND_FAILED`
+          and can be retried without touching stock or points again.
+        - Cancel and return are exclusive: a shipped order cannot be cancelled (see cancel).
+      operationId: requestReturn
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnRequest"
+      responses:
+        "201":
+          description: Return created together with its return shipment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnResponse"
+        "400":
+          description: Validation error, EBOOK line, or quantity above what can still be returned
+        "404":
+          description: Order or book line not found (also for another customer's order)
+        "409":
+          description: Order not delivered yet, or the 7-day return window has passed
+  /api/orders/{id}/returns/{returnId}/retry-refund:
+    post:
+      tags:
+      - Shipping & Returns
+      summary: "APPROVED - Retry a failed return refund"
+      description: |
+        Only for a return in `REFUND_FAILED` (or `RECEIVED` if the first attempt never ran). Repeats the gateway refund
+        only. It never restocks books or changes gift points again. Two concurrent retries cannot both refund: the return
+        row is locked and the status is re-checked. It only triggers a retry; the customer cannot set any status.
+        The mock carrier also retries `REFUND_FAILED` returns on each tick when it is enabled.
+      operationId: retryReturnRefund
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: returnId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Return after the attempt (REFUNDED, or still REFUND_FAILED if the gateway declined again)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnResponse"
+        "404":
+          description: Order or return not found (also for another customer's order)
+        "409":
+          description: Return is not waiting for a refund (already REFUNDED or still in transit)
+  /api/categories:
+    get:
+      tags:
+      - Catalogue
+      operationId: categories
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryResponse"
+  /api/cart:
+    get:
+      tags:
+      - Cart
+      operationId: get_1
+      parameters:
+      - name: couponCode
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: redeemGiftPoints
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CartResponse"
+    delete:
+      tags:
+      - Cart
+      operationId: clear
+      responses:
+        "204":
+          description: No Content
+  /api/brands:
+    get:
+      tags:
+      - Catalogue
+      operationId: brands
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
+  /api/books:
+    get:
+      tags:
+      - Catalogue
+      operationId: search
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: language
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: brand
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PAPERBACK
+          - HARDCOVER
+          - EBOOK
+      - name: minPrice
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: maxPrice
+        in: query
+        required: false
+        schema:
+          type: number
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          default: relevance
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 12
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseBookSummary"
+  /api/books/{id}:
+    get:
+      tags:
+      - Catalogue
+      operationId: get_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BookDetail"
+  /api/books/{id}/related:
+    get:
+      tags:
+      - Catalogue
+      operationId: related
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+  /api/books/recommended:
+    get:
+      tags:
+      - Catalogue
+      operationId: recommended
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+  /api/books/new-launches:
+    get:
+      tags:
+      - Catalogue
+      operationId: newLaunches
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+  /api/books/bestsellers:
+    get:
+      tags:
+      - Catalogue
+      operationId: bestsellers
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+  /api/authors:
+    get:
+      tags:
+      - Catalogue
+      operationId: authors
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuthorResponse"
+  /api/authors/{id}:
+    get:
+      tags:
+      - Catalogue
+      operationId: author
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthorResponse"
+  /api/store:
+    get:
+      tags:
+      - Store
+      operationId: getStore
+      summary: "The store and its policies"
+      description: |
+        Book Worm is a single store, so there is no "create store" call. This read-only endpoint publishes the store
+        policies that the rest of the API enforces (tax, delivery, cancellation and return rules), taken from the same
+        constants and configuration the services use, so the numbers cannot drift.
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreResponse"
+  /api/books/{id}/cross-sell:
+    get:
+      tags:
+      - Catalogue
+      operationId: crossSell
+      summary: "Customers who bought this also bought"
+      description: |
+        Complementary books: first the books most often bought together with this one (same confirmed order), then, to
+        fill up to 6, other books by the same author. Never contains the book itself. Subject to entitlement (guests
+        do not see members-only books).
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Up to 6 books (possibly none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+        "404":
+          description: Book not found (also for a members-only book requested by a guest)
+  /api/books/{id}/up-sell:
+    get:
+      tags:
+      - Catalogue
+      operationId: upSell
+      summary: "Premium alternatives"
+      description: |
+        Up-sell: books of the same category that cost more than this one and are rated at least as well, best rated
+        first (then cheapest first), at most 6. Never contains the book itself. Subject to entitlement.
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Up to 6 books (possibly none)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookSummary"
+        "404":
+          description: Book not found (also for a members-only book requested by a guest)
+  /api/admin/categories:
+    post:
+      tags:
+      - Admin
+      operationId: createCategory
+      summary: "Create a catalogue category"
+      description: "ADMIN role only. `membersOnly=true` hides the category (and books that are only in members-only categories) from guests."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "409":
+          description: A category with this name exists
+  /api/admin/categories/{id}:
+    put:
+      tags:
+      - Admin
+      operationId: updateCategory
+      summary: "Rename a category or change its entitlement"
+      description: ADMIN role only.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "404":
+          description: Category not found
+        "409":
+          description: A category with this name exists
+  /api/admin/authors/{id}:
+    put:
+      tags:
+      - Admin
+      operationId: updateAuthor
+      summary: "Edit an author"
+      description: ADMIN role only. Replaces name, bio and photo.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthorResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "404":
+          description: Author not found
+  /api/admin/authors:
+    post:
+      tags:
+      - Admin
+      operationId: createAuthor
+      summary: "Create an author"
+      description: ADMIN role only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthorResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+  /api/admin/books:
+    get:
+      tags:
+      - Admin
+      operationId: listAllBooks
+      summary: "All books with the fields needed to edit them"
+      description: ADMIN role only. Includes stock, delivery days and category ids, which the public book payload hides. Sorted by title.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminBookResponse"
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+    post:
+      tags:
+      - Admin
+      operationId: createBook
+      summary: "Add a book to the catalogue"
+      description: ADMIN role only. Rating and copies sold start at 0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookDetail"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "404":
+          description: Author or category not found
+  /api/admin/books/{id}:
+    put:
+      tags:
+      - Admin
+      operationId: updateBook
+      summary: "Edit a book (price, stock, categories, ...)"
+      description: |
+        ADMIN role only. Replaces all editable fields. Existing orders keep their title and price snapshot. Uses the
+        book's optimistic lock, so an edit that races a purchase of the same book answers 409.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookDetail"
+        "400":
+          description: Validation error
+        "401":
+          description: Not logged in
+        "403":
+          description: Not an ADMIN
+        "404":
+          description: Book, author or category not found
+        "409":
+          description: The book was changed by a purchase at the same time; retry
+components:
+  schemas:
+    QuantityRequest:
+      type: object
+      properties:
+        quantity:
+          maximum: 10
+          minimum: 1
+          type: integer
+          format: int32
+    BookSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        authorId:
+          type: integer
+          format: int64
+        authorName:
+          type: string
+        description:
+          type: string
+        format:
+          type: string
+          enum:
+          - PAPERBACK
+          - HARDCOVER
+          - EBOOK
+        language:
+          type: string
+        price:
+          type: number
+        coverUrl:
+          type: string
+        rating:
+          type: number
+          format: double
+        categories:
+          type: array
+          items:
+            type: string
+        estimatedDelivery:
+          type: string
+          format: date
+    CartItemResponse:
+      type: object
+      properties:
+        book:
+          $ref: "#/components/schemas/BookSummary"
+        quantity:
+          type: integer
+          format: int32
+        lineTotal:
+          type: number
+    CartResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItemResponse"
+        itemCount:
+          type: integer
+          format: int32
+        pricing:
+          $ref: "#/components/schemas/PriceBreakdown"
+    PriceBreakdown:
+      type: object
+      properties:
+        subtotal:
+          type: number
+        tax:
+          type: number
+        deliveryCharge:
+          type: number
+        couponCode:
+          type: string
+        couponDiscount:
+          type: number
+        pointsRedeemed:
+          type: integer
+          format: int32
+        pointsDiscount:
+          type: number
+        total:
+          type: number
+    AddressRequest:
+      required:
+      - addressLine
+      - city
+      - email
+      - firstName
+      - lastName
+      - phone
+      - pinCode
+      - state
+      type: object
+      properties:
+        firstName:
+          maxLength: 100
+          minLength: 0
+          type: string
+        lastName:
+          maxLength: 100
+          minLength: 0
+          type: string
+        addressLine:
+          maxLength: 200
+          minLength: 0
+          type: string
+        email:
+          maxLength: 254
+          minLength: 0
+          type: string
+        city:
+          maxLength: 100
+          minLength: 0
+          type: string
+        pinCode:
+          pattern: "[1-9]\\d{5}"
+          type: string
+        phone:
+          pattern: "(\\+91)?[6-9]\\d{9}"
+          type: string
+        state:
+          type: string
+          description: One of the values returned by GET /api/addresses/states.
+        country:
+          maxLength: 100
+          minLength: 0
+          type: string
+    AddressResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        firstName:
+          type: string
+        lastName:
+          type: string
+        addressLine:
+          type: string
+        email:
+          type: string
+        city:
+          type: string
+        pinCode:
+          type: string
+        phone:
+          type: string
+        state:
+          type: string
+        country:
+          type: string
+    NewBookRequestCreate:
+      required:
+      - author
+      - isbn
+      - title
+      type: object
+      properties:
+        title:
+          maxLength: 200
+          minLength: 0
+          type: string
+        author:
+          maxLength: 200
+          minLength: 0
+          type: string
+        isbn:
+          maxLength: 20
+          minLength: 0
+          type: string
+          description: Required ISBN-10 or ISBN-13; hyphens and spaces are ignored.
+    NewBookRequestReview:
+      required:
+      - status
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+          - ADDED
+        adminNote:
+          maxLength: 500
+          minLength: 0
+          type: string
+    NewBookRequestResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        author:
+          type: string
+        isbn:
+          type: string
+        verified:
+          type: boolean
+        verificationNote:
+          type: string
+        status:
+          type: string
+          enum:
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+          - ADDED
+        adminNote:
+          type: string
+        requesterName:
+          type: string
+        requesterEmail:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateOrderRequest:
+      required:
+      - addressId
+      type: object
+      properties:
+        addressId:
+          type: integer
+          format: int64
+        couponCode:
+          maxLength: 50
+          minLength: 0
+          type: string
+        redeemGiftPoints:
+          type: boolean
+    OrderItemResponse:
+      type: object
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        unitPrice:
+          type: number
+        quantity:
+          type: integer
+          format: int32
+        estimatedDelivery:
+          type: string
+          format: date
+    OrderResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - CANCELLED
+        createdAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+        shippingAddress:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemResponse"
+        pricing:
+          $ref: "#/components/schemas/PriceBreakdown"
+        pointsEarned:
+          type: integer
+          format: int32
+        cancellable:
+          type: boolean
+        cancellableUntil:
+          type: string
+          format: date-time
+        modifiable:
+          type: boolean
+          description: True only while status is PENDING_PAYMENT.
+        shipmentStatus:
+          type: string
+          nullable: true
+          description: Status of the FORWARD shipment; null until CONFIRMED and always null for ebook-only orders.
+        returnableUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: deliveredAt + return window; null until the FORWARD shipment is DELIVERED.
+    PaymentRequest:
+      required:
+      - method
+      type: object
+      properties:
+        method:
+          type: string
+          enum:
+          - CREDIT_CARD
+          - DEBIT_CARD
+          - UPI
+          - WALLET
+        cardNumber:
+          maxLength: 23
+          minLength: 0
+          type: string
+        nameOnCard:
+          maxLength: 100
+          minLength: 0
+          type: string
+        cvv:
+          maxLength: 4
+          minLength: 0
+          type: string
+        expiry:
+          maxLength: 7
+          minLength: 0
+          type: string
+        upiId:
+          maxLength: 100
+          minLength: 0
+          type: string
+        walletProvider:
+          maxLength: 50
+          minLength: 0
+          type: string
+    PaymentResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        paymentReference:
+          type: string
+        method:
+          type: string
+          enum:
+          - CREDIT_CARD
+          - DEBIT_CARD
+          - UPI
+          - WALLET
+        paymentStatus:
+          type: string
+          enum:
+          - SUCCESS
+          - REFUNDED
+        amount:
+          type: number
+        order:
+          $ref: "#/components/schemas/OrderResponse"
+    CartItemRequest:
+      required:
+      - bookId
+      type: object
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        quantity:
+          maximum: 10
+          minimum: 1
+          type: integer
+          format: int32
+    ReviewRequest:
+      required:
+      - text
+      type: object
+      properties:
+        rating:
+          maximum: 5
+          minimum: 1
+          type: integer
+          format: int32
+        text:
+          maxLength: 100
+          minLength: 0
+          type: string
+    ReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        userName:
+          type: string
+        rating:
+          type: integer
+          format: int32
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    RegisterRequest:
+      required:
+      - email
+      - name
+      - password
+      type: object
+      properties:
+        name:
+          maxLength: 100
+          minLength: 0
+          type: string
+        email:
+          maxLength: 254
+          minLength: 0
+          type: string
+        password:
+          maxLength: 72
+          minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*\\d).*$"
+          type: string
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserResponse"
+    UserResponse:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - CUSTOMER
+          - ADMIN
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        email:
+          type: string
+        giftPoints:
+          type: integer
+          format: int32
+    LoginRequest:
+      required:
+      - email
+      - password
+      type: object
+      properties:
+        email:
+          maxLength: 254
+          minLength: 0
+          type: string
+        password:
+          maxLength: 72
+          minLength: 0
+          type: string
+    CategoryResponse:
+      type: object
+      properties:
+        membersOnly:
+          type: boolean
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    PageResponseBookSummary:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AuthorResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        bio:
+          type: string
+        photoUrl:
+          type: string
+    AdminBookResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        description:
+          type: string
+        format:
+          type: string
+          enum:
+          - PAPERBACK
+          - HARDCOVER
+          - EBOOK
+        language:
+          type: string
+        price:
+          type: number
+        publisher:
+          type: string
+        coverUrl:
+          type: string
+        stock:
+          type: integer
+          format: int32
+        deliveryDays:
+          type: integer
+          format: int32
+        copiesSold:
+          type: integer
+          format: int32
+        rating:
+          type: number
+          format: double
+        authorId:
+          type: integer
+          format: int64
+        authorName:
+          type: string
+        categoryIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        categories:
+          type: array
+          items:
+            type: string
+    BookDetail:
+      type: object
+      properties:
+        book:
+          $ref: "#/components/schemas/BookSummary"
+        publisher:
+          type: string
+        copiesSold:
+          type: integer
+          format: int32
+        inStock:
+          type: boolean
+        author:
+          $ref: "#/components/schemas/AuthorResponse"
+    # ---------------------------------------------------------------------------------------------
+    # APPROVED (spec-first): modify order, returns, shipments. See info.description.
+    # ---------------------------------------------------------------------------------------------
+    OrderLineRequest:
+      required:
+      - bookId
+      - quantity
+      type: object
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        quantity:
+          maximum: 10
+          minimum: 1
+          type: integer
+          format: int32
+    ModifyOrderRequest:
+      description: |
+        Full replacement of the mutable parts of a PENDING_PAYMENT order. Everything is re-priced by the same
+        pricing rules used at order creation. `couponCode` null or blank removes the coupon.
+      required:
+      - addressId
+      - items
+      type: object
+      properties:
+        addressId:
+          type: integer
+          format: int64
+        items:
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLineRequest"
+        couponCode:
+          maxLength: 50
+          type: string
+          nullable: true
+        redeemGiftPoints:
+          type: boolean
+    ReturnRequest:
+      required:
+      - items
+      - reason
+      type: object
+      properties:
+        items:
+          minItems: 1
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLineRequest"
+        reason:
+          type: string
+          enum:
+          - DAMAGED
+          - WRONG_ITEM
+          - NOT_AS_DESCRIBED
+          - CHANGED_MIND
+        comment:
+          maxLength: 200
+          type: string
+    ReturnItemResponse:
+      type: object
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        quantity:
+          type: integer
+          format: int32
+    ShipmentResponse:
+      description: Read-only. Status changes come only from the carrier integration, never from a client call.
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderId:
+          type: integer
+          format: int64
+        type:
+          type: string
+          enum:
+          - FORWARD
+          - RETURN
+        status:
+          type: string
+          description: |
+            FORWARD: CREATED -> PACKED -> SHIPPED -> OUT_FOR_DELIVERY -> DELIVERED (or CANCELLED).
+            RETURN: RETURN_REQUESTED -> RETURN_PICKED_UP -> RETURN_IN_TRANSIT -> RETURN_RECEIVED.
+          enum:
+          - CREATED
+          - PACKED
+          - SHIPPED
+          - OUT_FOR_DELIVERY
+          - DELIVERED
+          - CANCELLED
+          - RETURN_REQUESTED
+          - RETURN_PICKED_UP
+          - RETURN_IN_TRANSIT
+          - RETURN_RECEIVED
+        items:
+          type: array
+          description: Lines in this parcel. FORWARD carries only physical books; RETURN carries the returned copies.
+          items:
+            $ref: "#/components/schemas/ReturnItemResponse"
+        carrier:
+          type: string
+          example: MOCK
+        trackingNumber:
+          type: string
+        returnId:
+          type: integer
+          format: int64
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deliveredAt:
+          type: string
+          format: date-time
+          nullable: true
+    ReturnResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderId:
+          type: integer
+          format: int64
+        status:
+          type: string
+          description: |
+            REQUESTED -> PICKED_UP -> IN_TRANSIT -> RECEIVED -> REFUNDED. After receipt (stock and points are applied
+            exactly once) the refund is attempted; if the gateway declines or fails the return is REFUND_FAILED, which is
+            the retryable state (see retry-refund) and moves to REFUNDED on success.
+          enum:
+          - REQUESTED
+          - PICKED_UP
+          - IN_TRANSIT
+          - RECEIVED
+          - REFUND_FAILED
+          - REFUNDED
+        reason:
+          type: string
+          enum:
+          - DAMAGED
+          - WRONG_ITEM
+          - NOT_AS_DESCRIBED
+          - CHANGED_MIND
+        comment:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnItemResponse"
+        refundAmount:
+          type: number
+          description: Share of the amount paid that is refunded for these items; fixed when the return is created.
+        refundReference:
+          type: string
+          nullable: true
+        refundAttempts:
+          type: integer
+          format: int32
+        lastRefundError:
+          type: string
+          nullable: true
+          description: Gateway message of the most recent failed refund attempt; cleared on success.
+        pointsRestored:
+          type: integer
+          format: int32
+          description: Redeemed gift points given back for this return (applied on receipt).
+        pointsReversed:
+          type: integer
+          format: int32
+          description: Earned gift points taken back for this return (applied on receipt, balance never below 0).
+        createdAt:
+          type: string
+          format: date-time
+        refundedAt:
+          type: string
+          format: date-time
+          nullable: true
+        shipment:
+          $ref: "#/components/schemas/ShipmentResponse"
+    StorePolicies:
+      type: object
+      properties:
+        taxRatePercent:
+          type: number
+        deliveryCharge:
+          type: number
+        freeDeliveryThreshold:
+          type: number
+        cancellationWindowHours:
+          type: integer
+          format: int32
+        returnWindowDays:
+          type: integer
+          format: int32
+        ebooksReturnable:
+          type: boolean
+    StoreResponse:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Book Worm
+        policies:
+          $ref: "#/components/schemas/StorePolicies"
+    CategoryRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        membersOnly:
+          type: boolean
+          description: Hidden from guests when true (browse by entitlement).
+    AuthorRequest:
+      required:
+      - name
+      type: object
+      properties:
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        bio:
+          maxLength: 1000
+          type: string
+        photoUrl:
+          maxLength: 255
+          type: string
+    BookRequest:
+      required:
+      - authorId
+      - categoryIds
+      - format
+      - language
+      - price
+      - title
+      type: object
+      properties:
+        title:
+          maxLength: 255
+          minLength: 1
+          type: string
+        description:
+          maxLength: 1000
+          type: string
+        format:
+          type: string
+          enum:
+          - PAPERBACK
+          - HARDCOVER
+          - EBOOK
+        language:
+          maxLength: 50
+          minLength: 1
+          type: string
+        price:
+          minimum: 0.01
+          maximum: 100000
+          type: number
+        publisher:
+          maxLength: 100
+          type: string
+        coverUrl:
+          maxLength: 255
+          type: string
+        stock:
+          minimum: 0
+          type: integer
+          format: int32
+        deliveryDays:
+          minimum: 1
+          maximum: 60
+          type: integer
+          format: int32
+        authorId:
+          type: integer
+          format: int64
+        categoryIds:
+          minItems: 1
+          type: array
+          items:
+            type: integer
+            format: int64
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
