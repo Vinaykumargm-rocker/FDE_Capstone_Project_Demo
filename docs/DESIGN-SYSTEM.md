@@ -40,7 +40,8 @@ Contrast: text `#f4f4f4` on `#262626` and white on `#0f62fe` are both well above
 |---|---|---|
 | Button | `.btn` | Blue. Variants `.secondary` (grey), `.danger` (red), `.full` (100% wide). Disabled at 50% opacity |
 | Text link button | `.link-btn` | Used for small in-row actions such as "Edit" |
-| Panel | `.panel` | Grey card. `.panel.narrow` is the centred 420px login card |
+| Login page | `.panel.narrow`, `.pw-field`, `.eye`, `.switch-mode` | Centred card: Email, Password with an eye toggle, "New user? Register here" swaps in the Name field |
+| Panel | `.panel` | Grey card. `.panel.narrow` is the centred 420px card (login page and empty states) |
 | Form | `.form`, `.form.two-col`, `.span2` | Label above field; two-column grid with full-width rows |
 | Tabs | `.tabs` | Equal-width buttons; active is blue. Used for payment method and the admin workspace |
 | Book card | `.book-card` | Cover, title, author link, chips, price, delivery date, add buttons |
@@ -80,7 +81,7 @@ The same `Navbar` component renders one of two bars by role:
 
 | Role | Bar |
 |---|---|
-| Guest or customer | Brand, My Orders, My Wishlist, My Writers, Request a Book, cart icon with a count badge, name with gift points, Login or Logout |
+| Guest or customer | Brand, My Orders, My Wishlist, My Writers, Request a Book, cart icon with a count badge, name with gift points and Logout, or (when logged out) the user icon that links to `/login` |
 | Admin | Brand with "Admin", the admin's name and Logout. No cart, orders or wishlist |
 
 `App.jsx` also restricts the routes: an admin is redirected to `/admin` from every other path, and a non-admin has no

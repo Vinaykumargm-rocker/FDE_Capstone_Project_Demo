@@ -331,3 +331,19 @@ and an unauthenticated Google Books call from this PC answered 429. The owner ch
   roughest shape.
 - **Checked:** `npm run build` passes; the SVG renders (headless Edge screenshot) and is served by the dev server. **Not
   checked:** the two screens in a browser with a real order (needs a logged-in customer).
+
+## 20. User icon and a redesigned login page (owner's request)
+
+- **Request:** use the round user icon from the wireframes instead of a "Login" link; it opens the login screen with email,
+  password and an eye icon to show the password, and "New user? Register here" below, which reveals the register fields.
+- **What Bob did first, and the correction:** Bob first built a popup over the current page. The owner said that was not what
+  they meant and chose a separate full page at `/login` (asked with a multiple-choice question). The popup code was removed.
+- **Final result:** the navbar shows the icon (a link to `/login`) when logged out; `pages/Login.jsx` is one card with Email and
+  Password plus an eye toggle, and "New user? Register here" swaps in the Name field ("Already registered? Login" goes back). The
+  old Login / Register tabs are gone. Pages that need a login and "Add to cart / wishlist" while logged out still go to `/login`
+  and return to the page you wanted after logging in. The logged-in navbar (name, points, Logout) is unchanged. No API change.
+- **Checked by running:** a headless Edge script (`puppeteer-core`, installed outside the repo, not committed) against the running
+  UI and API; all 18 checks passed with no page errors: the icon, the page (no catalogue behind it), the eye toggle, the register
+  fields, registering through the UI, a wrong-password error, `/cart` while logged out going to `/login` and back to `/cart` after
+  login, and "Add to Cart" while logged out going to `/login`. The UI has no automated tests in the repo, so this is not part of
+  `scripts/verify.ps1`. The test accounts it created were deleted from the local database afterwards.

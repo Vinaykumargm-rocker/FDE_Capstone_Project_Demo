@@ -186,7 +186,7 @@ npm run build      # production bundle in frontend/dist
 | My Wishlist | `/wishlist` |
 | Request a Book (form + my requests with status) | `/book-requests` |
 | Admin workspace (ADMIN users only; they see nothing else): tabs Books, Authors, Categories, Book requests | `/admin` |
-| Login / Register | `/login` |
+| Login / Register | `/login`, reached from the user icon in the navbar (Login first; "Register here" reveals the sign-up fields) |
 
 The demo catalogue is 16 real books. Covers (by ISBN) and author photos (by author id) are loaded by the browser from Open Library (`covers.openlibrary.org`, free, no key); if an image cannot be loaded the UI falls back to a generated cover or an initials avatar. The catalogue is seeded only into an empty database: to get it on an existing install, drop and recreate the `bookworm` database and restart the backend.
 
