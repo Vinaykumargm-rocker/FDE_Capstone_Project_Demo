@@ -14,6 +14,12 @@ export function deliveryDate(iso) {
   });
 }
 
+const FORMAT_LABELS = { PAPERBACK: 'Paperback', HARDCOVER: 'Hardcover', EBOOK: 'eBook' };
+
+export function formatLabel(format) {
+  return FORMAT_LABELS[format] ?? format;
+}
+
 export function dateTime(iso) {
   return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 }

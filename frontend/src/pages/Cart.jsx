@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import BookCard from '../components/BookCard.jsx';
+import BookCard, { CategoryLinks } from '../components/BookCard.jsx';
+import Breadcrumbs, { categoryCrumbs } from '../components/Breadcrumbs.jsx';
 import Cover from '../components/Cover.jsx';
-import { deliveryDate, money } from '../format.js';
+import { CardIcon } from '../components/Icons.jsx';
+import { deliveryDate, formatLabel, money } from '../format.js';
 import { useStore } from '../store.jsx';
 
 const EMPTY_ADDRESS = {
@@ -143,114 +145,146 @@ export default function Cart() {
     );
   }
   const p = cart.pricing;
+  const useSaved = addressId !== 'new';
 
   const inCart = new Set(cart.items.map((i) => i.book.id));
   const suggestions = recommended.filter((b) => !inCart.has(b.id));
+  const first = cart.items[0].book;
 
   return (
     <>
-    <div className="cart-layout">
-      <div>
-        <div className="panel">
-          <h2>Your cart ({cart.itemCount} items)</h2>
-          {cart.items.map(({ book, quantity, lineTotal }) => (
-            <div className="cart-line" key={book.id}>
-              <Cover book={book} size="sm" />
-              <div className="grow">
-                <Link to={`/books/${book.id}`}><strong>{book.title}</strong></Link>
-                <p className="muted small">by {book.authorName} · {book.format.toLowerCase()}</p>
-                <p className="muted small">Delivery by {deliveryDate(book.estimatedDelivery)}</p>
-                <button className="link-btn" onClick={() => remove(book.id)}>Remove</button>
-              </div>
-              <div className="stepper">
-                <button onClick={() => changeQuantity(book.id, quantity - 1)} disabled={quantity <= 1}>−</button>
-                <span>{quantity}</span>
-                <button onClick={() => changeQuantity(book.id, quantity + 1)}>+</button>
-              </div>
-              <div className="price">{money(lineTotal)}</div>
-            </div>
-          ))}
-        </div>
+      <Breadcrumbs
+        items={[
+          { label: 'Home', to: '/' },
+          ...categoryCrumbs(first.categories),
+          { label: first.title, to: `/books/${first.id}` },
+          { label: 'Checkout' },
+        ]}
+      />
+      <h1 className="page-title">Shopping Cart</h1>
 
-        <div className="panel">
-          <h2>Delivery address</h2>
-          {addresses.length > 0 && <p className="muted small">Use Saved Address</p>}
-          {addresses.map((a) => (
-            <label key={a.id} className="radio">
-              <input type="radio" name="address" checked={addressId === String(a.id)} onChange={() => setAddressId(String(a.id))} />
-              <span>
-                <strong>{a.firstName} {a.lastName}</strong>, {a.addressLine}, {a.city}, {a.state} - {a.pinCode}
-                <br /><span className="muted small">{a.phone} · {a.email}</span>
-              </span>
-            </label>
-          ))}
-          {addresses.length > 0 && (
-            <label className="radio">
-              <input type="radio" name="address" checked={addressId === 'new'} onChange={() => setAddressId('new')} />
-              <span>Use a new address</span>
-            </label>
-          )}
-          {addressId === 'new' && (
-            <div className="form two-col">
-              <label>First name<input value={form.firstName} onChange={setField('firstName')} maxLength={100} /></label>
-              <label>Last name<input value={form.lastName} onChange={setField('lastName')} maxLength={100} /></label>
-              <label className="span2">Address<input value={form.addressLine} onChange={setField('addressLine')} maxLength={200} /></label>
-              <label>Email<input type="email" value={form.email} onChange={setField('email')} maxLength={254} /></label>
-              <label>City<input value={form.city} onChange={setField('city')} maxLength={100} /></label>
-              <label>Pin code<input value={form.pinCode} onChange={setField('pinCode')} maxLength={6} inputMode="numeric" /></label>
-              <label>Phone<input value={form.phone} onChange={setField('phone')} maxLength={13} inputMode="tel" /></label>
-              <label>
+      <section className="cart-items">
+        {cart.items.map(({ book, quantity, lineTotal }) => (
+          <div className="cart-item" key={book.id}>
+            <Link to={`/books/${book.id}`}><Cover book={book} size="xl" /></Link>
+            <div className="book-info">
+              <h3><Link to={`/books/${book.id}`}>{book.title}</Link></h3>
+              <p className="by">by <Link className="ulink" to={`/?q=${encodeURIComponent(book.authorName)}`}>{book.authorName}</Link></p>
+              <p className="desc">{book.description}</p>
+              <p className="fmt">{formatLabel(book.format)}</p>
+              <CategoryLinks categories={book.categories} />
+              <p className="price">{money(book.price)}</p>
+              <p className="delivery">Delivery by <strong>{deliveryDate(book.estimatedDelivery)}</strong></p>
+              {quantity > 1 && <p className="muted small">{quantity} × {money(book.price)} = {money(lineTotal)}</p>}
+              <div className="stepper">
+                <span aria-label="Quantity">{quantity}</span>
+                <div>
+                  <button aria-label="Decrease quantity" onClick={() => changeQuantity(book.id, quantity - 1)} disabled={quantity <= 1}>−</button>
+                  <button aria-label="Increase quantity" onClick={() => changeQuantity(book.id, quantity + 1)}>+</button>
+                </div>
+              </div>
+              <button className="link-btn remove" onClick={() => remove(book.id)}>Remove</button>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <div className="checkout-grid">
+        <section className="panel address-panel">
+          <h2>Address</h2>
+          <label className="check">
+            <input
+              type="checkbox" checked={useSaved} disabled={addresses.length === 0}
+              onChange={(e) => setAddressId(e.target.checked ? String(addresses[0].id) : 'new')}
+            />
+            Use Saved Address
+          </label>
+          {useSaved ? (
+            addresses.map((a) => (
+              <label key={a.id} className="radio">
+                <input type="radio" name="address" checked={addressId === String(a.id)} onChange={() => setAddressId(String(a.id))} />
+                <span>
+                  <strong>{a.firstName} {a.lastName}</strong>, {a.addressLine}, {a.city}, {a.state} - {a.pinCode}
+                  <br /><span className="muted small">{a.phone} · {a.email}</span>
+                </span>
+              </label>
+            ))
+          ) : (
+            <div className="address-grid">
+              <label className="f">First Name<input placeholder="First Name" value={form.firstName} onChange={setField('firstName')} maxLength={100} /></label>
+              <label className="f">Last Name<input placeholder="Last Name" value={form.lastName} onChange={setField('lastName')} maxLength={100} /></label>
+              <label className="f f2">Address<input placeholder="Address" value={form.addressLine} onChange={setField('addressLine')} maxLength={200} /></label>
+              <label className="f f2">e-mail<input type="email" placeholder="e-mail" value={form.email} onChange={setField('email')} maxLength={254} /></label>
+              <label className="f">City<input placeholder="City" value={form.city} onChange={setField('city')} maxLength={100} /></label>
+              <label className="f">Pin<input placeholder="000000" value={form.pinCode} onChange={setField('pinCode')} maxLength={6} inputMode="numeric" /></label>
+              <label className="f f2">
+                Phone Number
+                <span className="phone-row">
+                  <select aria-label="Country code"><option>+91</option></select>
+                  <input placeholder="Phone number" value={form.phone} onChange={setField('phone')} maxLength={13} inputMode="tel" />
+                </span>
+              </label>
+              <label className="f">
                 State
                 <select value={form.state} onChange={setField('state')}>
-                  <option value="">Select state</option>
+                  <option value="">State</option>
                   {states.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </label>
-              <label>Country<input value={form.country} onChange={setField('country')} maxLength={100} /></label>
+              <label className="f">
+                Country
+                <select value={form.country} onChange={setField('country')}>
+                  <option>India</option>
+                </select>
+              </label>
             </div>
           )}
-        </div>
+        </section>
+
+        <aside className="panel totals">
+          <div className="promo" aria-hidden="true" />
+          <div className="totals-body">
+            <h2>Grand Total</h2>
+            <Row label={`Price (${cart.itemCount} items)`} value={money(p.subtotal)} />
+            <Row label="Tax" value={money(p.tax)} />
+            <Row label="Delivery Charges" value={Number(p.deliveryCharge) === 0 ? 'Free' : money(p.deliveryCharge)} />
+
+            <form className="coupon" onSubmit={applyCoupon}>
+              <input placeholder="Apply Coupon" aria-label="Coupon code" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} />
+              <button className="btn">Apply</button>
+            </form>
+            {couponError && <p className="error small">{couponError}</p>}
+            {p.couponCode && <Row label={`Discount (${p.couponCode})`} value={`− ${money(p.couponDiscount)}`} accent />}
+
+            <label className="check">
+              <input type="checkbox" checked={redeem} disabled={!user?.giftPoints} onChange={(e) => setRedeem(e.target.checked)} />
+              Redeem gift points ({user?.giftPoints ?? 0} available)
+            </label>
+            {p.pointsRedeemed > 0 && <Row label="Gift points" value={`− ${money(p.pointsDiscount)}`} accent />}
+
+            <Row label="Total Amount" value={money(p.total)} total />
+            {error && <p className="error">{error}</p>}
+            <div className="right">
+              <button className="btn icon" onClick={checkout} disabled={busy}>Pay Now <CardIcon /></button>
+            </div>
+          </div>
+        </aside>
       </div>
 
-      <aside className="panel totals">
-        <h2>Grand Total</h2>
-        <Row label={`Price (${cart.itemCount} items)`} value={money(p.subtotal)} />
-        <Row label="Tax (12%)" value={money(p.tax)} />
-        <Row label="Delivery charges" value={Number(p.deliveryCharge) === 0 ? 'Free' : money(p.deliveryCharge)} />
-
-        <form className="coupon" onSubmit={applyCoupon}>
-          <input placeholder="Coupon code (e.g. SAVE100)" value={couponInput} onChange={(e) => setCouponInput(e.target.value)} />
-          <button className="btn secondary">Apply</button>
-        </form>
-        {couponError && <p className="error small">{couponError}</p>}
-        {p.couponCode && <Row label={`Coupon ${p.couponCode}`} value={`− ${money(p.couponDiscount)}`} accent />}
-
-        <label className="radio">
-          <input type="checkbox" checked={redeem} disabled={!user?.giftPoints} onChange={(e) => setRedeem(e.target.checked)} />
-          <span>Redeem gift points ({user?.giftPoints ?? 0} available)</span>
-        </label>
-        {p.pointsRedeemed > 0 && <Row label="Gift points" value={`− ${money(p.pointsDiscount)}`} accent />}
-
-        <Row label="Total" value={money(p.total)} total />
-        {error && <p className="error">{error}</p>}
-        <button className="btn full" onClick={checkout} disabled={busy}>Pay Now</button>
-      </aside>
-    </div>
-
-    {suggestions.length > 0 && (
-      <div className="section">
-        <h2>Recommended for You</h2>
-        <div className="scroller">
-          {suggestions.map((b) => (
-            <BookCard
-              key={b.id}
-              book={b}
-              actions={<button className="btn" onClick={async () => { await addToCart(b.id); reload(); }}>Add to Cart</button>}
-            />
-          ))}
+      {suggestions.length > 0 && (
+        <div className="section">
+          <h2>Recommended for You</h2>
+          <div className="grid">
+            {suggestions.map((b) => (
+              <BookCard
+                key={b.id}
+                book={b}
+                actions={<button className="btn" onClick={async () => { await addToCart(b.id); reload(); }}>Add to Cart</button>}
+              />
+            ))}
+          </div>
         </div>
-      </div>
-    )}
+      )}
     </>
   );
 }

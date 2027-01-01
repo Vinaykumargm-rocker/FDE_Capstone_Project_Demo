@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { CardIcon } from '../components/Icons.jsx';
 import { money } from '../format.js';
 import { useStore } from '../store.jsx';
 
@@ -115,7 +116,7 @@ export default function Payment() {
           )}
           {error && <p className="error span2">{error}</p>}
           <div className="span2 right">
-            <button className="btn" disabled={busy}>Pay Now</button>
+            <button className="btn icon" disabled={busy}>Pay Now <CardIcon /></button>
           </div>
           <p className="muted small span2">
             Demo gateway: {isCard && 'test card 4111 1111 1111 1111 succeeds (any 3-digit CVV, future expiry); 4000 0000 0000 0002 is declined and 4000 0000 0000 9995 has insufficient funds.'}

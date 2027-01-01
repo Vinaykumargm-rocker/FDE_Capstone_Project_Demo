@@ -351,3 +351,36 @@ and an unauthenticated Google Books call from this PC answered 429. The owner ch
   logged-in user to the page they came from, or home. Checked in the same browser script: logged in + /login goes to home,
   logged out + /login still shows the form. Not tested: an admin opening /login; the admin-only routes have no /login, so the
   existing catch-all sends an admin to /admin.
+## 21. UI aligned to the PPT wireframes (owner's request)
+
+- **Request:** the live pages did not look like the wireframes in the PPT. Keep the features added beyond the wireframes, but make
+  the catalogue, book detail, cart/checkout, payment, confirmation and navbar match the slides.
+- **What Bob did:** re-read the five wireframe screenshots from the PPT and reworked the frontend only (no API, no migration):
+  new Icons.jsx and Breadcrumbs.jsx, a rewritten styles.css (dark Carbon-style theme), and reworked Navbar, BookCard,
+  Catalogue, BookDetail, Cart, Payment and Confirmation. Examples: flush category sidebar with a blue active bar, six
+  labelled filter boxes, 3-column home sections of horizontal cards, a detail page with front and back cover, Related Reads,
+  About the writer and a two-column review area, a one-page Shopping Cart + Address + Grand Total checkout, a centred payment
+  card with vertical tabs, and a confirmation page showing each purchased book as a card.
+- **Decisions without asking:** home sections show 3 books each (full list stays under "All Books"); Add to Cart / Wishlist on
+  catalogue cards appear on hover or focus only; the min/max price inputs became five price-range buckets (the Publisher\r\n  filter box was first kept, then removed in the follow-up below); the back cover is generated (no back-cover image exists); the +91 and India selects are fixed; the
+  detail breadcrumb ends with the book title; the payment backdrop is still the approximate SVG from section 19.
+- **Bug found on the way:** BookDetail.jsx declared crossSell and upSell but never fetched them, so "Customers also bought"
+  and "Upgrade your pick" could not appear. Both are now fetched from the existing endpoints.
+- **Checked by running:** 
+pm run build passes. A headless Edge run (puppeteer-core, outside the repo) took screenshots at
+  1584x1073 that were compared by eye with the wireframes, and fixed the gaps it showed (payment card position and width, spacing
+  above Reviews, confirmation width and button icon). A scripted flow passed 15 checks with no page errors: logged-out redirect,
+  register, search, review with and without a star, add to cart, checkout with a new address, payment, confirmation, checkout with
+  the saved address, and the orders, wishlist and writers pages. Test users, their orders and reviews were deleted afterwards and
+  the stock and sold counts of the one book they bought were put back.
+- **Not checked / known differences:** the illustrated background and book covers are not pixel-identical to the slides; the
+  wireframe lists two cart items per row and always shows a Discount line, the live page does not; the admin screen was only
+  loaded once after the stylesheet rewrite (no errors), not clicked through; there are still no UI tests in the repo.
+- **Follow-up (owner's request):** the search/filter row was changed again to match the wireframe exactly: five boxes (Search,
+  Language, Format, Price Range, Sort by) with muted grey values and chevrons, so the extra Publisher box was removed from the UI (the
+  API and the ?brand= URL parameter still work). The category sidebar still scrolls but its scrollbar is hidden. Frontend only;
+  checked with npm run build and a headless Edge run: five boxes in one row, the sidebar scrolls with no scrollbar gutter, and
+  Format, Price Range, Sort and text search each change the results correctly, with no page errors.
+  The owner then pointed out that the five boxes must always share one line: below 1300px wide an earlier responsive rule pushed Search
+  onto its own row. That rule was removed; the row now stays on one line from about 1100px up (checked at 1584, 1440, 1366, 1280, 1100
+  and 1000px, no horizontal scroll), with the boxes shrinking and the long Format label trimmed with an ellipsis only at about 1000px.

@@ -1,5 +1,6 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useStore } from '../store.jsx';
+import { BookIcon, CartIcon, UserIcon } from './Icons.jsx';
 
 export default function Navbar() {
   const { user, cartCount, logout } = useStore();
@@ -22,7 +23,7 @@ export default function Navbar() {
   if (isAdmin) {
     return (
       <header className="navbar">
-        <Link to="/admin" className="brand">📖 Book Worm · Admin</Link>
+        <Link to="/admin" className="brand"><BookIcon /><span>Book Worm · Admin</span></Link>
         <nav />
         <div className="nav-right">
           <span className="muted">{user.name}</span>
@@ -34,7 +35,7 @@ export default function Navbar() {
 
   return (
     <header className="navbar">
-      <Link to="/" className="brand">📖 Book Worm</Link>
+      <Link to="/" className="brand"><BookIcon /><span>Book Worm</span></Link>
       <nav>
         <NavLink to="/orders">My Orders</NavLink>
         <NavLink to="/wishlist">My Wishlist</NavLink>
@@ -43,22 +44,20 @@ export default function Navbar() {
       </nav>
       <div className="nav-right">
         <Link to="/cart" className="cart-link" aria-label="Cart">
-          🛒{cartCount > 0 && <span className="badge">{cartCount}</span>}
+          <CartIcon size={22} />
+          {cartCount > 0 && <span className="badge">{cartCount}</span>}
         </Link>
         {user ? (
           <>
-            <span className="muted" title={`${user.giftPoints} gift points`}>
+            <span className="user-chip muted" title={`${user.giftPoints} gift points`}>
+              <UserIcon size={24} />
               {user.name} · ⭐ {user.giftPoints}
             </span>
             {logoutButton}
           </>
         ) : (
           <Link to="/login" className="icon-btn" aria-label="Login or register" title="Login / Register">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <circle cx="12" cy="10" r="3.2" />
-              <path d="M5.8 18.6c1.4-2.6 3.6-3.8 6.2-3.8s4.8 1.2 6.2 3.8" />
-            </svg>
+            <UserIcon />
           </Link>
         )}
       </div>

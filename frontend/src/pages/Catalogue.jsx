@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import BookCard from '../components/BookCard.jsx';
+import { SearchIcon } from '../components/Icons.jsx';
 import { useStore } from '../store.jsx';
 
-const FORMATS = ['PAPERBACK', 'HARDCOVER', 'EBOOK'];
+const FORMATS = [['PAPERBACK', 'Paperback'], ['HARDCOVER', 'Hardcover'], ['EBOOK', 'eBook']];
 const LANGUAGES = ['English', 'Hindi'];
 const SORTS = [
   ['relevance', 'Relevance'],
@@ -13,12 +14,18 @@ const SORTS = [
   ['rating', 'Rating'],
   ['newest', 'Newest'],
 ];
+const PRICE_RANGES = [
+  { label: 'All', min: '', max: '' },
+  { label: 'Under ₹200', min: '', max: '200' },
+  { label: '₹200 – ₹400', min: '200', max: '400' },
+  { label: '₹400 – ₹600', min: '400', max: '600' },
+  { label: 'Above ₹600', min: '600', max: '' },
+];
 
 export default function Catalogue() {
   const { user } = useStore();
   const [params, setParams] = useSearchParams();
   const [categories, setCategories] = useState([]);
-  const [brands, setBrands] = useState([]);
   const [result, setResult] = useState(null);
   const [sections, setSections] = useState({ recommended: [], bestsellers: [], newLaunches: [] });
   const [error, setError] = useState('');
@@ -35,6 +42,7 @@ export default function Catalogue() {
   const [search, setSearch] = useState(q);
 
   const filtered = category !== 'All' || q || language || brand || format || minPrice || maxPrice;
+  const priceIndex = PRICE_RANGES.findIndex((r) => r.min === minPrice && r.max === maxPrice);
 
   function update(changes) {
     const next = new URLSearchParams(params);
@@ -47,9 +55,11 @@ export default function Catalogue() {
     setParams(next);
   }
 
+  // Author and category links elsewhere change ?q=, so keep the search box in step with the URL.
+  useEffect(() => setSearch(q), [q]);
+
   useEffect(() => {
     api('/api/categories').then(setCategories).catch((e) => setError(e.message));
-    api('/api/brands').then(setBrands).catch((e) => setError(e.message));
   }, []);
 
   // Home sections: recommended (logged-in only), bestsellers, new launches.
@@ -77,8 +87,7 @@ export default function Catalogue() {
 
   return (
     <div className="catalogue">
-      <aside className="sidebar">
-        <h4>Categories</h4>
+      <aside className="sidebar" aria-label="Categories">
         <ul>
           {['All', ...categories.map((c) => c.name)].map((name) => (
             <li key={name}>
@@ -92,35 +101,40 @@ export default function Catalogue() {
 
       <section className="results">
         <form className="filters" onSubmit={(e) => { e.preventDefault(); update({ q: search.trim() }); }}>
-          <input
-            placeholder="Search by title or author"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <select value={language} onChange={(e) => update({ language: e.target.value })}>
-            <option value="">Any language</option>
-            {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
-          </select>
-          <select value={brand} onChange={(e) => update({ brand: e.target.value })}>
-            <option value="">Any brand</option>
-            {brands.map((b) => <option key={b}>{b}</option>)}
-          </select>
-          <select value={format} onChange={(e) => update({ format: e.target.value })}>
-            <option value="">Any format</option>
-            {FORMATS.map((f) => <option key={f} value={f}>{f.charAt(0) + f.slice(1).toLowerCase()}</option>)}
-          </select>
-          <input
-            className="price-input" type="number" min="0" placeholder="Min ₹"
-            value={minPrice} onChange={(e) => update({ minPrice: e.target.value })}
-          />
-          <input
-            className="price-input" type="number" min="0" placeholder="Max ₹"
-            value={maxPrice} onChange={(e) => update({ maxPrice: e.target.value })}
-          />
-          <select value={sort} onChange={(e) => update({ sort: e.target.value })}>
-            {SORTS.map(([value, label]) => <option key={value} value={value}>Sort: {label}</option>)}
-          </select>
-          <button className="btn">Search</button>
+          <Field label="Search you want to read here">
+            <input placeholder="Search" aria-label="Search by title or author" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <button type="submit" className="icon-btn" aria-label="Search"><SearchIcon /></button>
+          </Field>
+          <Field label="Language">
+            <select className={language ? 'set' : ''} value={language} onChange={(e) => update({ language: e.target.value })}>
+              <option value="">All</option>
+              {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
+            </select>
+          </Field>
+          <Field label="Format (Paperback, ebook etc)">
+            <select className={format ? 'set' : ''} value={format} onChange={(e) => update({ format: e.target.value })}>
+              <option value="">All</option>
+              {FORMATS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </Field>
+          <Field label="Price Range">
+            <select
+              className={priceIndex === 0 ? '' : 'set'}
+              value={priceIndex}
+              onChange={(e) => {
+                const range = PRICE_RANGES[Number(e.target.value)];
+                if (range) update({ minPrice: range.min, maxPrice: range.max });
+              }}
+            >
+              {priceIndex === -1 && <option value={-1}>₹{minPrice || 0} – {maxPrice ? `₹${maxPrice}` : 'any'}</option>}
+              {PRICE_RANGES.map((r, i) => <option key={r.label} value={i}>{r.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Sort by">
+            <select className={sort === 'relevance' ? '' : 'set'} value={sort} onChange={(e) => update({ sort: e.target.value })}>
+              {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </Field>
         </form>
 
         {error && <p className="error">{error}</p>}
@@ -133,7 +147,7 @@ export default function Catalogue() {
           </>
         )}
 
-        <h2>{filtered ? 'Search results' : 'All Books'}</h2>
+        <h2 className="results-title">{filtered ? 'Search results' : 'All Books'}</h2>
         {result && result.content.length === 0 && <p className="muted">No books match your filters.</p>}
         <div className="grid">
           {result?.content.map((b) => <BookCard key={b.id} book={b} />)}
@@ -157,13 +171,24 @@ export default function Catalogue() {
   );
 }
 
+/** A filter box: small label above, flat control with an underline. */
+function Field({ label, children }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <div className="field-row">{children}</div>
+    </label>
+  );
+}
+
+/** The wireframe shows three books per home section; the full list is in "All Books" below. */
 function Section({ title, books }) {
   if (!books.length) return null;
   return (
     <div className="section">
       <h2>{title}</h2>
-      <div className="scroller">
-        {books.map((b) => <BookCard key={b.id} book={b} />)}
+      <div className="grid">
+        {books.slice(0, 3).map((b) => <BookCard key={b.id} book={b} />)}
       </div>
     </div>
   );
